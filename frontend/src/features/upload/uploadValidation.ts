@@ -1,7 +1,22 @@
 import type { SlotKey } from "@/types/api";
 
+export type InputMode = "photos" | "video" | "photos+video";
+
 export const REQUIRED: SlotKey[] = ["front", "right_45", "left_45"];
-export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile", "video"];
+export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile"];
+
+export const MODES: { key: InputMode; title: string; desc: string }[] = [
+  { key: "photos", title: "Sadece fotoğraf", desc: "3 zorunlu fotoğraf (ön, sol ve sağ çapraz); profiller isteğe bağlı." },
+  { key: "video", title: "Sadece video", desc: "Tek bir baş çevirme videosu; gerekli görüntüler videodan alınır." },
+  { key: "photos+video", title: "Fotoğraf + video", desc: "Fotoğraflar ve video birlikte kullanılır." },
+];
+export const MODE_LABELS: Record<InputMode, string> = { photos: "Sadece fotoğraf", video: "Sadece video", "photos+video": "Fotoğraf + video" };
+
+/** Seçilen modda gönderilecek alanlar. */
+export const modeSlots = (mode: InputMode): SlotKey[] =>
+  mode === "photos" ? [...REQUIRED, ...OPTIONAL] : mode === "video" ? ["video"] : [...REQUIRED, ...OPTIONAL, "video"];
+export const requiredSlots = (mode: InputMode): SlotKey[] =>
+  mode === "photos" ? REQUIRED : mode === "video" ? ["video"] : [...REQUIRED, "video"];
 
 export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
   front: { title: "Ön (Front)", hint: "Kameraya doğrudan bakın" },
@@ -9,7 +24,7 @@ export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
   left_45: { title: "Sol oblik (−45°)", hint: "Yüzü sola yaklaşık 45° çevirin" },
   right_profile: { title: "Sağ profil (+90°)", hint: "İsteğe bağlı" },
   left_profile: { title: "Sol profil (−90°)", hint: "İsteğe bağlı" },
-  video: { title: "Kısa video", hint: "İsteğe bağlı" },
+  video: { title: "Baş çevirme videosu", hint: "6–10 sn, MP4/MOV" },
 };
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -31,4 +46,5 @@ export function validateFile(slot: SlotKey, f: File): string | null {
   return null;
 }
 
-export const allRequiredPresent = (files: Partial<Record<SlotKey, File>>) => REQUIRED.every((k) => !!files[k]);
+export const allRequiredPresent = (files: Partial<Record<SlotKey, File>>, mode: InputMode = "photos") =>
+  requiredSlots(mode).every((k) => !!files[k]);

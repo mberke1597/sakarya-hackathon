@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { MODE_LABELS } from "@/features/upload/uploadValidation";
 import { useReconstruction, type AppStatus } from "./ReconstructionContext";
 
 export const STAGE_LABELS: Record<string, string> = {
-  p1_validate: "Fotoğraflar kontrol ediliyor",
+  p1_validate: "Girdiler kontrol ediliyor (videodan kareler seçiliyor)",
   p2_preprocess: "Yüz hazırlanıyor",
   p3_fit: "3D kafa oturtuluyor",
   p4_nose: "Burun kişiye göre inceltiliyor",
@@ -25,7 +26,7 @@ function currentIndex(status: AppStatus, jobStatus?: string) {
 }
 
 export function JobProgress() {
-  const { status, jobStatus, jobId, stage, startedAt, warnings } = useReconstruction();
+  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode } = useReconstruction();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
@@ -38,6 +39,7 @@ export function JobProgress() {
           <span className={i <= idx ? "text-slate-100" : "text-slate-500"}>{s.label}{i === idx && i === 2 && stage ? ` — ${STAGE_LABELS[stage] ?? stage}` : ""}</span>
         </li>
       ))}
+      {inputMode && <li data-testid="input-mode" className="pt-2 text-xs text-slate-400">Girdi: {MODE_LABELS[inputMode]}</li>}
       <li data-testid="elapsed" className="pt-2 text-sm tabular-nums text-slate-300">Geçen süre: {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}</li>
       {warnings.length > 0 && (
         <li><ul className="space-y-1 rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-300">

@@ -3,26 +3,47 @@ import { useReconstruction } from "@/features/reconstruction/ReconstructionConte
 import type { SlotKey } from "@/types/api";
 import { useHealth } from "@/services/useHealth";
 import { PhotoSlot } from "./PhotoSlot";
-import { OPTIONAL, REQUIRED, allRequiredPresent } from "./uploadValidation";
+import { MODES, OPTIONAL, REQUIRED, allRequiredPresent, requiredSlots, type InputMode } from "./uploadValidation";
 
 const GUIDE = ["İyi, eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
+const VIDEO_TIPS = [
+  "6–10 saniyelik tek bir video çekin.",
+  "Önce kameraya düz bakın, sonra başınızı yavaşça bir yana tam profile kadar çevirin, ardından diğer yana çevirin.",
+  "İyi ışık kullanın, gözlük takmayın, yüzünüz kadrajda kalsın.",
+  "Telefondaki orijinal dosyayı gönderin; WhatsApp'tan gelen sıkıştırılmış kopya kaliteyi düşürür.",
+];
 
 export function UploadPage() {
-  const { files, setFiles, submit, status } = useReconstruction();
+  const { files, setFiles, submit, status, mode, setMode } = useReconstruction();
   const nav = useNavigate();
   const health = useHealth();
-  const ready = allRequiredPresent(files);
+  const ready = allRequiredPresent(files, mode);
   const set = (k: SlotKey) => (f?: File) => {
     const next = { ...files };
     if (f) next[k] = f; else delete next[k];
     setFiles(next);
   };
-  const missing = REQUIRED.filter((k) => !files[k]).length;
+  const missing = requiredSlots(mode).filter((k) => !files[k]).length;
+  const showPhotos = mode !== "video";
+  const showVideo = mode !== "photos";
 
   return (
     <div className="mx-auto max-w-5xl space-y-8">
       <section>
-        <h1 className="text-2xl font-semibold">Fotoğraflarınızı yükleyin</h1>
+        <h1 className="text-2xl font-semibold">Girdi yöntemini seçin ve yükleyin</h1>
+        <div role="radiogroup" aria-label="Girdi modu" data-testid="mode-selector" className="mt-4 grid gap-3 sm:grid-cols-3">
+          {MODES.map((m) => {
+            const on = mode === m.key;
+            return (
+              <button key={m.key} type="button" role="radio" aria-checked={on} data-testid={`mode-${m.key}`}
+                onClick={() => setMode(m.key as InputMode)}
+                className={`rounded-lg border-2 p-3 text-left transition ${on ? "border-sky-400 bg-sky-400/10" : "border-slate-700 bg-slate-900/60 hover:border-slate-500"}`}>
+                <span className="block text-sm font-semibold">{m.title}</span>
+                <span className="mt-1 block text-xs text-slate-400">{m.desc}</span>
+              </button>
+            );
+          })}
+        </div>
         <ul className="mt-3 flex flex-wrap gap-2 text-xs text-slate-300">
           {GUIDE.map((g) => <li key={g} className="rounded-full border border-slate-700 px-3 py-1">{g}</li>)}
         </ul>
@@ -35,22 +56,41 @@ export function UploadPage() {
           : health.kind === "offline" ? "Sunucuya ulaşılamıyor. Backend'in çalıştığından emin olun." : "Sunucu denetleniyor…"}
       </p>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Zorunlu fotoğraflar</h2>
-        <div className="grid grid-cols-3 gap-5">
-          {REQUIRED.map((k) => <PhotoSlot key={k} slot={k} required file={files[k]} onChange={set(k)} />)}
-        </div>
-      </section>
+      {showPhotos && (
+        <>
+          <section>
+            <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-400">Zorunlu fotoğraflar</h2>
+            <p className="mb-3 text-xs text-slate-400">Üç fotoğraf gerekli: ön, sağ çapraz (+45°) ve sol çapraz (−45°).</p>
+            <div className="grid grid-cols-3 gap-5">
+              {REQUIRED.map((k) => <PhotoSlot key={k} slot={k} required file={files[k]} onChange={set(k)} />)}
+            </div>
+          </section>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">İsteğe bağlı</h2>
-        <div className="grid grid-cols-3 gap-5">
-          {OPTIONAL.map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
-        </div>
-      </section>
+          <section>
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">İsteğe bağlı</h2>
+            <div className="grid grid-cols-3 gap-5">
+              {OPTIONAL.map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
+            </div>
+          </section>
+        </>
+      )}
+
+      {showVideo && (
+        <section>
+          <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            {mode === "video" ? "Baş çevirme videosu" : "Video (fotoğraflara ek)"}
+          </h2>
+          <ul data-testid="video-tips" className="mb-3 list-disc space-y-1 pl-5 text-xs text-slate-400">
+            {VIDEO_TIPS.map((t) => <li key={t}>{t}</li>)}
+          </ul>
+          <div className="max-w-md">
+            <PhotoSlot slot="video" required file={files.video} onChange={set("video")} />
+          </div>
+        </section>
+      )}
 
       <div className="flex items-center justify-end gap-4 border-t border-slate-800 pt-5">
-        {!ready && <span className="text-sm text-slate-400">{missing} zorunlu fotoğraf eksik</span>}
+        {!ready && <span className="text-sm text-slate-400">{missing} zorunlu dosya eksik</span>}
         <button
           disabled={!ready || status === "uploading" || health.kind !== "ready"}
           onClick={async () => { nav("/reconstruction"); await submit(); }}

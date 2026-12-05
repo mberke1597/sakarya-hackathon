@@ -5,7 +5,7 @@ Example (WSL, env p3dmm; or any Python with requests):
         --front 3.jpeg --left_45 2.jpeg --right_45 4.jpeg --left_profile 1.jpeg --right_profile 5.jpeg \
         [--video clip.mp4] [--out ./person1_out] [--base http://localhost:8000]
 
-- File arguments are relative to --dir (or absolute). front, left_45 and right_45 are required.
+- File arguments are relative to --dir (or absolute). front, left_45 and right_45 are required unless only --video is given (video-only mode).
 - Waits for GET /health ready:true (unless --no-wait), POSTs /reconstruct, polls /jobs/{id} every 1.5 s
   printing each stage change with elapsed seconds, downloads model.glb / regions.json / meta.json to --out
   and prints the total upload -> ready seconds.
@@ -30,7 +30,7 @@ def main():
     a = ap.parse_args()
 
     missing = [f for f in ("front", "left_45", "right_45") if not getattr(a, f)]
-    if missing:
+    if missing and not (a.video and not any(getattr(a, f) for f in FIELDS[:-1])):
         ap.error("required: " + ", ".join("--" + m for m in missing))
     base = a.base.rstrip("/")
     out = a.out or os.path.abspath(a.dir).rstrip("/\\") + "_api"

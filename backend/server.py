@@ -214,6 +214,46 @@ def _fit_inputs(job_id, res, up, d, warnings):
     return done(slots, used_video)
 
 
+def _input_mode(up):
+    has_photo = any(k in FIELDS for k in up)
+    if "video" in up:
+        return "photos+video" if has_photo else "video"
+    return "photos"
+
+
+def _video_only_inputs(job_id, up, d, warnings, V):
+    """Video-only: pick front / left_45 / right_45 (+ wide-angle extras) from the video, validate them.
+
+    Returns (error, paths, names, fit_info, view_names).
+    """
+    import video_frames
+    try:
+        vr = video_frames.extract_video_only(up["video"], f"{d}/video_frames")
+    except Exception:
+        traceback.print_exc()
+        return ("Video işlenemedi. Lütfen farklı bir video deneyin (MP4 veya MOV, orijinal dosya).", None, None, None, None)
+    print(f"[server] job {job_id}: video-only frames {[(n, y) for n, y, _ in vr['views']]} ({vr['seconds']}s) "
+          f"yaw_range={vr['info'].get('yaw_range')}", flush=True)
+    if not vr["ok"]:
+        return vr["error"], None, None, None, None
+    by_name = {n: p for n, _, p in vr["views"]}
+    res = V.validate({"front": by_name["video_front"], "left_45": by_name["video_left_45"],
+                      "right_45": by_name["video_right_45"]})
+    for w in res["warnings"]:
+        warnings.append(w.replace("fotoğrafında", "video karesinde").replace("fotoğrafı", "video karesi")
+                        .replace("fotoğraflar", "kareler"))
+    if not res["ok"]:
+        msg = res["error"].replace("fotoğrafında", "video karesinde").replace("fotoğrafı", "video karesi")
+        msg = msg.replace("bir fotoğraf yükleyin", "bir video yükleyin")
+        return (msg + " Videoyu iyi ışıkta, yüzünüz net görünecek şekilde tekrar çekin.", None, None, None, None)
+    views = vr["views"][:MAX_FIT_VIEWS]
+    names = [n for n, _, _ in views]
+    paths = [p for _, _, p in views]
+    view_names = [n[len("video_"):] if n in ("video_front", "video_left_45", "video_right_45") else "video"
+                  for n in names]
+    return None, paths, names, {"inputs_used": ["video"], "not_in_fit": []}, view_names
+
+
 def _process(job_id):
     job = JOBS[job_id]
     d = job["_dir"]
@@ -227,13 +267,22 @@ def _process(job_id):
     # P1 -------------------------------------------------------------------------------------
     _set(job_id, status="processing", stage="p1_validate")
     t = time.time()
-    res = V.validate({k: v for k, v in up.items() if k in FIELDS})
-    warnings += res["warnings"]
-    if not res["ok"]:
-        _set(job_id, status="failed", stage=None, error=res["error"], warnings=warnings)
-        print(f"[server] job {job_id} rejected in P1: {res['error']}", flush=True)
-        return
-    paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
+    input_mode = _input_mode(up)
+    view_names = None
+    if input_mode == "video":
+        err, paths, names, fit_info, view_names = _video_only_inputs(job_id, up, d, warnings, V)
+        if err:
+            _set(job_id, status="failed", stage=None, error=err, warnings=warnings)
+            print(f"[server] job {job_id} rejected in P1 (video): {err}", flush=True)
+            return
+    else:
+        res = V.validate({k: v for k, v in up.items() if k in FIELDS})
+        warnings += res["warnings"]
+        if not res["ok"]:
+            _set(job_id, status="failed", stage=None, error=res["error"], warnings=warnings)
+            print(f"[server] job {job_id} rejected in P1: {res['error']}", flush=True)
+            return
+        paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
     img_dir = inputs.prepare(paths, f"{d}/images")
     st["p1_validate"] = time.time() - t
     _set(job_id, warnings=list(warnings))
@@ -266,8 +315,9 @@ def _process(job_id):
     # P5 + P6 ---------------------------------------------------------------------------------
     _set(job_id, stage="p5_texture")
     out = f"{d}/out"
-    view_names = [n if not n.startswith("video") else "video" for n in names]
-    meta_extra = {"inputs_used": fit_info["inputs_used"], "fit_inputs": list(names), "video_mode": VIDEO_MODE,
+    if view_names is None:
+        view_names = [n if not n.startswith("video") else "video" for n in names]
+    meta_extra = {"input_mode": input_mode, "inputs_used": fit_info["inputs_used"], "fit_inputs": list(names), "video_mode": VIDEO_MODE,
                   "warnings": warnings, "stage_seconds": {k: round(v, 2) for k, v in st.items()}}
     if fit_info["not_in_fit"]:
         meta_extra["not_in_fit"] = fit_info["not_in_fit"]
@@ -434,9 +484,14 @@ def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None
     given = {"front": front, "right_45": right_45, "left_45": left_45,
              "right_profile": right_profile, "left_profile": left_profile, "video": video}
     given = {k: f for k, f in given.items() if f is not None and getattr(f, "filename", None)}
+    photos_given = [k for k in given if k != "video"]
+    video_only = "video" in given and not photos_given
     missing = [FIELD_TR[k] for k in REQUIRED if k not in given]
-    if missing:
-        raise HTTPException(422, "Eksik fotoğraf: " + ", ".join(missing) + ". Ön, sağ çapraz ve sol çapraz zorunludur.")
+    if missing and not video_only:
+        raise HTTPException(422, "Eksik fotoğraf: " + ", ".join(missing) + ". Ön, sağ çapraz ve sol çapraz zorunludur "
+                                 "(ya da yalnızca tek bir baş çevirme videosu gönderin).")
+    if not given:
+        raise HTTPException(422, "Dosya gönderilmedi.")
     job_id = uuid.uuid4().hex[:12]
     d = f"{JOBS_DIR}/{job_id}"
     os.makedirs(f"{d}/uploads")
@@ -445,7 +500,7 @@ def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None
         JOBS[job_id] = {"job_id": job_id, "status": "queued", "warnings": [], "created": time.time(),
                         "_dir": d, "_uploads": uploads}
     Q.put(job_id)
-    print(f"[server] job {job_id} queued: {sorted(uploads)}", flush=True)
+    print(f"[server] job {job_id} queued: {sorted(uploads)} mode={_input_mode(uploads)}", flush=True)
     return {"job_id": job_id, "status": "queued"}
 
 

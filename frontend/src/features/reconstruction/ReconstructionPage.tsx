@@ -1,7 +1,13 @@
 import { Link, Navigate } from "react-router-dom";
 import { ModelViewer } from "@/features/viewer/ModelViewer";
+import { MODE_LABELS } from "@/features/upload/uploadValidation";
 import { JobProgress } from "./JobProgress";
 import { useReconstruction } from "./ReconstructionContext";
+
+const INPUT_TR: Record<string, string> = {
+  front: "ön fotoğraf", left_45: "sol çapraz fotoğraf", right_45: "sağ çapraz fotoğraf",
+  left_profile: "sol profil fotoğraf", right_profile: "sağ profil fotoğraf", video: "video",
+};
 
 export function ReconstructionPage() {
   const r = useReconstruction();
@@ -28,6 +34,12 @@ export function ReconstructionPage() {
   if (r.status === "ready" || r.status === "loading-model") {
     return (
       <div className="space-y-3">
+        {(r.inputMode || r.inputsUsed) && (
+          <p data-testid="inputs-used" className="rounded-md border border-slate-700 px-3 py-2 text-xs text-slate-300">
+            {r.inputMode && <>Girdi modu: <b>{MODE_LABELS[r.inputMode]}</b></>}
+            {r.inputsUsed && r.inputsUsed.length > 0 && <>{r.inputMode ? " · " : ""}Kullanılan girdiler: {r.inputsUsed.map((n) => INPUT_TR[n] ?? n).join(", ")}</>}
+          </p>
+        )}
         {r.warnings.length > 0 && (
           <ul className="rounded-md border border-amber-700/50 bg-amber-950/30 p-3 text-xs text-amber-300">
             {r.warnings.map((w, i) => <li key={i}>{w}</li>)}{/* düz metin olarak render edilir */}

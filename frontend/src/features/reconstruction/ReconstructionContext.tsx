@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { SlotKey } from "@/types/api";
 import { submitReconstruction } from "@/services/reconstructionApi";
 import { resolveUrl } from "@/services/api";
+import { modeSlots, type InputMode } from "@/features/upload/uploadValidation";
 import { pollJob, type PollHandle } from "./jobPolling";
 
 export type AppStatus = "idle" | "uploading" | "processing" | "loading-model" | "ready" | "error";
@@ -18,12 +19,19 @@ interface State {
   metaUrl?: string;
   error?: string;
   warnings: string[];
+  /** Gönderim sırasında seçilen mod (iş yeniden açıldıysa meta.json'dan gelir). */
+  inputMode?: InputMode;
+  /** meta.json: modelin hangi girdilerle kurulduğu. */
+  inputsUsed?: string[];
+  fitInputs?: string[];
 }
 const initial: State = { status: "idle", warnings: [] };
 
 interface Ctx extends State {
   files: Partial<Record<SlotKey, File>>;
   setFiles: (f: Partial<Record<SlotKey, File>>) => void;
+  mode: InputMode;
+  setMode: (m: InputMode) => void;
   submit: () => Promise<void>;
   markReady: () => void;
   reset: () => void;
@@ -38,10 +46,29 @@ export const useReconstruction = () => {
 export function ReconstructionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
   const [files, setFiles] = useState<Partial<Record<SlotKey, File>>>({});
+  const [mode, setMode] = useState<InputMode>("photos");
   const poll = useRef<PollHandle | null>(null);
   const busy = useRef(false);
 
   useEffect(() => () => poll.current?.stop(), []);
+
+  // meta.json'dan kullanılan girdileri oku (sonuç ekranında gösterilir).
+  const metaUrl = state.metaUrl;
+  useEffect(() => {
+    if (!metaUrl) return;
+    let off = false;
+    fetch(metaUrl).then((r) => r.json()).then((m) => {
+      if (off) return;
+      setState((s) => ({
+        ...s,
+        inputMode: m.input_mode ?? s.inputMode,
+        inputsUsed: Array.isArray(m.inputs_used) ? m.inputs_used : s.inputsUsed,
+        fitInputs: Array.isArray(m.fit_inputs) ? m.fit_inputs : s.fitInputs,
+        warnings: s.warnings.length ? s.warnings : Array.isArray(m.warnings) ? m.warnings : s.warnings,
+      }));
+    }).catch(() => {});
+    return () => { off = true; };
+  }, [metaUrl]);
 
   // Geliştirme/sunum: /reconstruction?job=<id> ile sunucudaki tamamlanmış bir işi yeniden aç (sayfa yenilense de).
   useEffect(() => {
@@ -63,9 +90,12 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     if (busy.current) return; // tekrarlı gönderimi engelle
     busy.current = true;
     poll.current?.stop();
-    setState({ ...initial, status: "uploading", startedAt: Date.now() });
+    setState({ ...initial, status: "uploading", startedAt: Date.now(), inputMode: mode });
     try {
-      const r = await submitReconstruction(files);
+      const allowed = modeSlots(mode);
+      const send: Partial<Record<SlotKey, File>> = {};
+      allowed.forEach((k) => { if (files[k]) send[k] = files[k]; });
+      const r = await submitReconstruction(send);
       setState((s) => ({ ...s, status: "processing", jobId: r.job_id, jobStatus: r.status }));
       poll.current = pollJob(
         r.job_id,
@@ -90,7 +120,7 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
       busy.current = false;
       setState((s) => ({ ...s, status: "error", error: (e as Error).message }));
     }
-  }, [files]);
+  }, [files, mode]);
 
   const markReady = useCallback(() => {
     setState((s) => (s.readyAt ? s : { ...s, status: "ready", readyAt: Date.now() }));
@@ -103,5 +133,5 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     setState(initial);
   }, []);
 
-  return <C.Provider value={{ ...state, files, setFiles, submit, markReady, reset }}>{children}</C.Provider>;
+  return <C.Provider value={{ ...state, files, setFiles, mode, setMode, submit, markReady, reset }}>{children}</C.Provider>;
 }
