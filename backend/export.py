@@ -33,9 +33,13 @@ EYEBALL_START = 3931            # FLAME: vertices 3931..5022 are the two eyeball
 # face-parsing labels (facer farl/celebm) whose pixels may colour the head: neck, face, ears, brows, eyes,
 # nose, mouth, lips, hair, earrings. Excluded: background 0, cloth 3, eyeglasses 15, hat 16, necklace 18.
 JPEG_QUALITY = 92
-FILL_PRIOR = 0.05             # weight of "base colour" in unseen texels (higher = residual fades faster)
+SEEN_FEATHER = 0.03           # total view weight at which a texel counts as fully seen (below: blend with fill)
+FILL_PRIOR = 0.02             # weight of "base colour" in unseen texels (higher = residual fades faster)
 HAIR_VOLUME = os.environ.get("HAIR_VOLUME", "1") == "1"               # see refine.HairVolume
+NOSE_REFINE = os.environ.get("NOSE_REFINE", "0") == "1"            # see nose_refine.NoseRefine
 EXPORT_EXPRESSION = os.environ.get("EXPORT_EXPRESSION", "1") == "1"   # see Exporter.head_mesh
+EYE_FADE_M = 0.006            # feather of the front-only eye region
+EYE_SIDE_SUPPRESS = 0.995     # how much the side views are suppressed inside the eye region
 GOOD_LABELS = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17]
 
 
@@ -82,12 +86,29 @@ class Exporter:
         self.glb_uv = vt[uniq[:, 1]]                   # (N,2), OBJ convention (v up)
         self.glb_faces = inv.reshape(-1, 3).astype(np.int32)
         self.flame_faces = fv
+        self.eye_region = None
+        try:                                           # FLAME eye regions: textured from the front view only
+            import pickle
+            with open(os.path.expanduser("~/pixel3dmm/src/pixel3dmm/preprocessing/MICA/data/FLAME2020/FLAME_masks/"
+                                         "FLAME_masks.pkl"), "rb") as fh:
+                fm = pickle.load(fh, encoding="latin1")
+            self.eye_region = np.unique(np.concatenate([np.asarray(fm["left_eye_region"]),
+                                                        np.asarray(fm["right_eye_region"])]))
+        except Exception as e:
+            print("[Exporter] FLAME masks not available:", repr(e))
         try:
             import regions
             self.regions = regions
         except Exception as e:                         # regions.py still in progress -> empty tools
             print("[Exporter] regions.py not usable:", e)
             self.regions = None
+        self.nose = None
+        if NOSE_REFINE:
+            try:
+                import nose_refine
+                self.nose = nose_refine.NoseRefine(self.glctx, self.flame_faces)
+            except Exception as e:
+                print("[Exporter] nose refinement not available:", repr(e))
         self.hair = None
         if HAIR_VOLUME:
             try:
@@ -139,6 +160,18 @@ class Exporter:
                     print("[Exporter] original photo not used:", repr(ex_))
             yield v
 
+    def _eye_weights(self, views):
+        """Per FLAME vertex: 1 on the eyelid/eye regions and eyeballs, smoothstep fade to 0 within EYE_FADE_M."""
+        nv = int(self.flame_faces.max()) + 1
+        w = np.zeros(nv, np.float32)
+        if self.eye_region is None or not views:
+            return w
+        from scipy.spatial import cKDTree
+        v = np.asarray(views[0]["verts"])
+        src = np.concatenate([self.eye_region, np.arange(EYEBALL_START, nv)])
+        x = np.clip(1 - cKDTree(v[src]).query(v)[0] / EYE_FADE_M, 0, 1)
+        return (x * x * (3 - 2 * x)).astype(np.float32)
+
     @staticmethod
     def _down(x):
         """binomial blur + /2 (N,C,H,W)"""
@@ -180,13 +213,14 @@ class Exporter:
         uv_clip = torch.cat([uv * 2 - 1, torch.zeros_like(uv[:, :1]), torch.ones_like(uv[:, :1])], 1)[None]
         rast_uv, _ = dr.rasterize(self.glctx, uv_clip.contiguous(), tri, (size, size))
         covered = rast_uv[0, ..., 3] > 0
-        eye_v = (gm >= EYEBALL_START).float()[:, None]
-        hv = torch.zeros_like(eye_v) if hairness is None else torch.from_numpy(np.asarray(hairness, np.float32)).to(dev)[gm][:, None]
-        t_vattr = dr.interpolate(torch.cat([eye_v, hv], 1)[None].contiguous(), rast_uv, tri)[0][0]
-        t_eye, t_hair = t_vattr[..., 0] > 0.5, t_vattr[..., 1]
         tb = time.time()
         if views is None:
             views = list(self._views(tracking_dir, pre_dir))
+        eye_v = (gm >= EYEBALL_START).float()[:, None]
+        hv = torch.zeros_like(eye_v) if hairness is None else torch.from_numpy(np.asarray(hairness, np.float32)).to(dev)[gm][:, None]
+        eyereg = torch.from_numpy(self._eye_weights(views)).to(dev)[gm][:, None]
+        t_vattr = dr.interpolate(torch.cat([eye_v, hv, eyereg], 1)[None].contiguous(), rast_uv, tri)[0][0]
+        t_eye, t_hair, t_eyereg = t_vattr[..., 0] > 0.5, t_vattr[..., 1], t_vattr[..., 2].clamp(0, 1)
         n = len(views)
         tl = {"load": time.time() - tb}
         if view_prior is None:
@@ -246,7 +280,10 @@ class Exporter:
             cosang = (tn * viewdir).sum(-1).clamp(min=0)
             w = ((cosang - 0.2) / 0.8).clamp(min=0) ** 2 * view_prior[i] * good_t * inside * visible * covered
             if i != ref_view:
-                w = w * (~t_eye)
+                # eyeballs + eyelids from the reference (front) view only: the other views have another gaze and
+                # their eyelid/iris pixels land torn and dark on the shared eyelid geometry. Feathered so the
+                # side views still fill the outer corners the front view sees badly.
+                w = w * (~t_eye) * (1 - EYE_SIDE_SUPPRESS * t_eyereg)
             cols.append(col); wts.append(w); skin.append(skin_t & (w > 0))
             hairm.append(hair_t & (w > 0)); neckm.append(neck_t & (w > 0))
         torch.cuda.synchronize(); tl["project"] = time.time() - tb - tl["load"]
@@ -309,7 +346,11 @@ class Exporter:
         # residual to the seen colours is pushed into the holes and fades out with distance (weak 0-prior)
         base = (t_hair[None] * hair_med[:, None, None] + (1 - t_hair[None]) * skin_med[:, None, None])
         resid = self._push_pull(((out.clamp(0, 1) - base) * seen)[None], (seen + FILL_PRIOR * (1 - seen))[None])[0]
-        out = torch.where(seen > 0, out, base + resid)
+        # feathered transition: texels seen only at grazing angles (tiny total weight) fade into the fill, so the
+        # seen/unseen border (under the chin, behind the ears) is a soft blend, not a jagged cut-out
+        alpha = (Wt.sum(0) / SEEN_FEATHER).clamp(0, 1)
+        alpha = F_.avg_pool2d(alpha[None], 5, 1, 2)[0] * seen
+        out = alpha * out + (1 - alpha) * (base + resid)
         tex = (out.permute(1, 2, 0).clamp(0, 1) * 255 + 0.5).byte().cpu().numpy()
         tl["blend"] = time.time() - tb - tl["load"] - tl["project"]
         coverage = float((seen[0] * covered).sum() / covered.sum())
@@ -368,6 +409,16 @@ class Exporter:
             except Exception as e:                  # never fail a job because of the refinement
                 print("[Exporter] hair volume skipped:", repr(e))
                 hair = {"error": repr(e)}
+        nose = None
+        if self.nose is not None:
+            try:
+                dn, nose = self.nose.fit(views, pre_dir, ref_verts=canon)
+                for V in views:
+                    V["verts"] = V["verts"] + dn
+                canon = canon + dn
+            except Exception as e:                  # never fail a job because of the refinement
+                print("[Exporter] nose refinement skipped:", repr(e))
+                nose = {"error": repr(e)}
         T["p4_refine"] = time.time() - t
         t = time.time()
         hairness = self.hair._weights(canon) if self.hair is not None else None
@@ -412,7 +463,7 @@ class Exporter:
                 "n_vertices_flame": int(len(canon)), "texture_coverage": round(coverage, 3), "n_views": n_views,
                 "texture": {"size": TEX_SIZE, **{k: v for k, v in self.last_bake_info.items()}},
                 "export_mesh": dict(self.last_mesh_info, source="front_expression") if self.last_mesh_info
-                else {"source": "canonical"}, "hair_volume": hair}
+                else {"source": "canonical"}, "hair_volume": hair, "nose_refine": nose}
         if reg_meas is not None:
             meta["measurements"] = reg_meas
         meta.update(meta_extra or {})

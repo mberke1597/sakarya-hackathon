@@ -27,6 +27,16 @@ export function ModelViewer({ url }: { url: string }) {
   const [comparing, setComparing] = useState(false);
   const exportRef = useRef<ExportFn | null>(null);
   const loaded = !!bounds;
+  // regions.json bu GLB ile uyumlu mu? (köşe sırası "glb" olmalı, indeksler köşe sayısını aşmamalı)
+  const toolsProblem = (() => {
+    const r = ed.regions;
+    if (!r || !bounds) return undefined;
+    if (!r.tools.length) return "Burun araçları sunucudan boş geldi (regions.json içinde araç yok). Yeni bir model oluşturmayı deneyin.";
+    if (r.vertex_order && r.vertex_order !== "glb") return `regions.json köşe sırası "${r.vertex_order}"; GLB ile eşleşmiyor, düzenleme kapalı.`;
+    const max = Math.max(...r.tools.map((t) => t.vertices.reduce((m, v) => (v > m ? v : m), -1)));
+    if (max >= bounds.vertexCount) return `regions.json köşe indeksleri (${max}) modelin köşe sayısını (${bounds.vertexCount}) aşıyor; düzenleme kapalı.`;
+    return undefined;
+  })();
   const NO_VALUES = useRef({}).current;
 
   const go = (preset: CameraPresetId, focus?: Vec3) => setRequest((r) => ({ preset, focus, nonce: (r?.nonce ?? 0) + 1 }));
@@ -75,9 +85,10 @@ export function ModelViewer({ url }: { url: string }) {
 
       <aside className="h-[calc(100vh-9rem)] min-h-[480px] space-y-6 overflow-y-auto pr-1">
         <CameraPresets active={request?.preset} onPick={go} />
-        {ed.error && <p role="alert" className="text-sm text-rose-400">{ed.error}</p>}
+        {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-rose-700/50 p-3 text-sm text-rose-400">Burun araçları yüklenemedi: {ed.error}</p>}
         {!ed.regions && !ed.error && <p className="text-sm text-slate-500">Burun araçları yükleniyor…</p>}
-        {ed.regions && (
+        {toolsProblem && <p role="alert" data-testid="tools-problem" className="rounded-md border border-rose-700/50 p-3 text-sm text-rose-400">{toolsProblem}</p>}
+        {ed.regions && ed.regions.tools.length > 0 && !toolsProblem && (
           <NoseEditorPanel tools={ed.regions.tools} values={ed.values} activeId={activeId} canUndo={ed.canUndo}
             onSelect={select} onChange={ed.setValue} onCheckpoint={ed.checkpoint}
             onResetTool={ed.resetTool} onUndo={ed.undo} onResetAll={ed.resetAll} />

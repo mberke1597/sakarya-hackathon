@@ -1,0 +1,24 @@
+# Docker setup: licensed FLAME files, model weights and data volumes never go into git
+flame/
+weights/
+**/weights/
+data/
+p3dmm_data/
+*.ckpt
+*.pth
+# personal data
+test_person*/
+/.env
+jobs/
+models/
+*.npz
+*.glb
+*.ply
+*.jpg
+*.jpeg
+*.heic
+*.mp4
+*.mov
+*.zip
+*.pkl
+.env.local

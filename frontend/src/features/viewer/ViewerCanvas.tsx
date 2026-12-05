@@ -7,7 +7,7 @@ import type { CameraPresetId, NoseToolRegion, RegionsFile, Vec3 } from "@/types/
 import { applyTools, makeBase } from "@/features/nose-editor/deformation";
 import { presetDirection } from "./cameraMath";
 
-export interface Bounds { center: THREE.Vector3; radius: number }
+export interface Bounds { center: THREE.Vector3; radius: number; vertexCount: number }
 export interface CameraRequest { preset: CameraPresetId; nonce: number; focus?: Vec3 }
 /** Düzenlenmiş modeli GLB olarak verir. */
 export type ExportFn = () => Promise<ArrayBuffer>;
@@ -50,7 +50,7 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef }: HeadProps)
     if (!mesh) return;
     mesh.geometry.computeBoundingSphere();
     const s = mesh.geometry.boundingSphere!;
-    onLoaded({ center: s.center.clone(), radius: s.radius });
+    onLoaded({ center: s.center.clone(), radius: s.radius, vertexCount: mesh.geometry.getAttribute("position").count });
   }, [mesh]);
 
   useLayoutEffect(() => {
