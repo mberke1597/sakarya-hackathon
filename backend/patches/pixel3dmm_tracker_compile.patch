@@ -1,0 +1,13 @@
+diff --git a/src/pixel3dmm/tracking/tracker.py b/src/pixel3dmm/tracking/tracker.py
+index 6fd4e6a..6743057 100644
+--- a/src/pixel3dmm/tracking/tracker.py
++++ b/src/pixel3dmm/tracking/tracker.py
+@@ -121,7 +121,7 @@ WFLW_2_iBUG68 = np.array(
+ WFLW_2_iBUG68 = torch.from_numpy(WFLW_2_iBUG68).cuda()
+ 
+ # for debugging might to be set to False
+-COMPILE = True
++COMPILE = os.environ.get("P3DMM_COMPILE", "1") == "1"
+ 
+ 
+ if COMPILE:
