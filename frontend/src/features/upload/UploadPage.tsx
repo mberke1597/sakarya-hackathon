@@ -6,10 +6,9 @@ import { useHealth, type HealthState } from "@/services/useHealth";
 import { CheckIcon } from "@/components/ui/icons";
 import { PhotoSlot } from "./PhotoSlot";
 import { VideoCard } from "./VideoCard";
-import { MODES, OPTIONAL, REQUIRED, allRequiredPresent, modeSlots, requiredSlots, type InputMode } from "./uploadValidation";
+import { MODES, OPTIONAL, OPTIONAL_EXTRA, REQUIRED, BULK_ORDER, allRequiredPresent, requiredSlots, validateFile, type InputMode } from "./uploadValidation";
 
 const GUIDE = ["İyi ve eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
-const AUTO_START_SECONDS = 3;
 
 function healthView(h: HealthState): { tone: "ok" | "wait" | "bad"; text: string } {
   switch (h.kind) {
@@ -31,37 +30,56 @@ export function UploadPage() {
   const idle = status === "idle" || status === "error";
   const canSubmit = ready && idle && healthReady;
 
-  // Otomatik başlatma: gerekli girdiler tamamsa (ve sunucu hazırsa) geri sayım, sonra gönder.
-  // Dosya/mod değişirse geri sayım yeniden başlar; İptal bir sonraki değişikliğe kadar durdurur.
-  const sig = ready ? `${mode}|${modeSlots(mode).map((k) => { const f = files[k]; return f ? `${k}:${f.name}:${f.size}:${f.lastModified}` : ""; }).join("|")}` : "";
-  const [cancelledSig, setCancelledSig] = useState<string>();
-  const [left, setLeft] = useState<number>();
-  const submittedSig = useRef<string | undefined>(undefined);
+  // Model yalnızca "Modeli oluştur" tuşuna basılınca oluşturulur (otomatik başlatma yok).
   const start = useCallback(async () => {
-    submittedSig.current = sig;
-    setLeft(undefined);
+    if (!canSubmit) return;
     nav("/reconstruction");
     await submit();
-  }, [sig, nav, submit]);
-  const startRef = useRef(start);
-  startRef.current = start;
-  const armed = ready && idle && !!sig && sig !== cancelledSig && sig !== submittedSig.current;
-  useEffect(() => {
-    if (!armed || !healthReady) { setLeft(undefined); return; }
-    let n = AUTO_START_SECONDS;
-    setLeft(n);
-    const id = setInterval(() => {
-      n -= 1;
-      if (n <= 0) { clearInterval(id); void startRef.current(); } else setLeft(n);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [armed, healthReady, sig]);
+  }, [canSubmit, nav, submit]);
 
-  const set = (k: SlotKey) => (f?: File) => {
-    const next = { ...files };
-    if (f) next[k] = f; else delete next[k];
-    setFiles(next);
-  };
+  const set = (k: SlotKey) => (f?: File) =>
+    setFiles((prev) => {
+      const next = { ...prev };
+      if (f) next[k] = f; else delete next[k];
+      return next;
+    });
+
+  // Birden çok fotoğraf seçilir/bırakılırsa dosya adı sırasıyla boş alanlara dağıtılır.
+  const [bulkMsg, setBulkMsg] = useState<string | null>(null);
+  const bulkInput = useRef<HTMLInputElement>(null);
+  const bulk = useCallback((list: File[]) => {
+    const imgs = list.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!imgs.length) return;
+    const errs: string[] = [];
+    let placed = 0;
+    setFiles((prev) => {
+      const next = { ...prev };
+      const free = BULK_ORDER.filter((k) => !next[k]);
+      for (const f of imgs) {
+        const err = validateFile("front", f);
+        if (err) { errs.push(`${f.name}: ${err}`); continue; }
+        const k = free.shift();
+        if (!k) { errs.push(`${f.name}: boş alan kalmadı`); continue; }
+        next[k] = f; placed++;
+      }
+      return next;
+    });
+    setBulkMsg(`${imgs.length} dosya sırayla boş alanlara yerleştirildi. Sıra yanlış olsa da sorun değil: açılar sunucuda otomatik algılanıp düzeltilir.${errs.length ? " " + errs.join(" | ") : ""}`);
+  }, [setFiles]);
+
+  // Sayfanın herhangi bir yerine bırakılan dosya tarayıcıda açılıp uygulamadan çıkarmasın.
+  useEffect(() => {
+    const over = (e: DragEvent) => { if (e.dataTransfer?.types?.includes("Files")) e.preventDefault(); };
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.files?.length) return;
+      e.preventDefault();
+      if (e.dataTransfer.files.length > 1) bulk(Array.from(e.dataTransfer.files));
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => { window.removeEventListener("dragover", over); window.removeEventListener("drop", drop); };
+  }, [bulk]);
   const missing = requiredSlots(mode).filter((k) => !files[k]).length;
   const showPhotos = mode !== "video";
   const showVideo = mode !== "photos";
@@ -70,26 +88,27 @@ export function UploadPage() {
   const sent = [
     showPhotos ? "3 fotoğraf" : "",
     showPhotos && profiles ? `${profiles} profil` : "",
+    showPhotos && files.bottom ? "alttan" : "",
     showVideo && files.video ? "video" : "",
   ].filter(Boolean);
   const reason = !ready
     ? `${missing} zorunlu dosya eksik`
-    : !healthReady ? (armed ? "Sunucu hazırlanıyor… hazır olunca model otomatik oluşturulacak" : hv.text)
+    : !healthReady ? hv.text
     : `Hazır: ${sent.join(", ")} gönderilecek`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-9 pb-28">
-      <section className="flex items-end justify-between gap-8">
+    <div className="mx-auto max-w-6xl space-y-9 pb-32">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div>
-          <h1 className="text-[30px] font-semibold leading-tight tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
+          <h1 className="text-[24px] font-semibold leading-tight sm:text-[30px] tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
           <p className="mt-2 max-w-[58ch] text-[15px] leading-relaxed text-dim">
-            Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin. Model otomatik oluşturulur; ardından burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
+            Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin, ardından “Modeli oluştur”a basın. Sonra burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
           </p>
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-dim">
             {GUIDE.map((g) => <li key={g} className="flex items-center gap-1.5"><CheckIcon className="text-accent" width={14} height={14} />{g}</li>)}
           </ul>
         </div>
-        <p role="status" data-testid="health" className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium
+        <p role="status" data-testid="health" className={`flex w-fit max-w-full shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium
           ${hv.tone === "ok" ? "border-accent/40 bg-accent/10 text-accent" : hv.tone === "wait" ? "border-line-strong text-dim" : "border-warn/40 bg-warn/10 text-warn"}`}>
           <span className={`h-1.5 w-1.5 rounded-full bg-current ${hv.tone === "wait" ? "pulse-dot" : ""}`} />
           {hv.text}
@@ -120,18 +139,25 @@ export function UploadPage() {
               <h2 id="req" className="text-base font-semibold">Zorunlu fotoğraflar</h2>
               <span className="text-sm text-dim">Üçü de gerekli</span>
             </div>
-            <div className="grid grid-cols-3 gap-5">
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-dim">
+              <button type="button" className="btn btn-quiet btn-sm" onClick={() => bulkInput.current?.click()}>Birden çok fotoğraf seç</button>
+              <input ref={bulkInput} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                onChange={(e) => { bulk(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
+              <span>veya dosyaları sayfaya sürükleyin (dosya adı sırasıyla boş alanlara yerleşir)</span>
+            </div>
+            {bulkMsg && <p role="status" className="mb-3 text-xs text-warn">{bulkMsg}</p>}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               {REQUIRED.map((k) => <PhotoSlot key={k} slot={k} required file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
 
           <section aria-labelledby="opt">
             <div className="mb-3 flex items-baseline gap-3">
-              <h2 id="opt" className="text-base font-semibold">Profil fotoğrafları</h2>
-              <span className="text-sm text-dim">İsteğe bağlı, burun profilini netleştirir</span>
+              <h2 id="opt" className="text-base font-semibold">İsteğe bağlı fotoğraflar</h2>
+              <span className="text-sm text-dim">Profiller burun profilini, alttan fotoğraf burun altını netleştirir</span>
             </div>
-            <div className="grid grid-cols-3 gap-5">
-              {OPTIONAL.map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+              {[...OPTIONAL, ...OPTIONAL_EXTRA].map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
         </>
@@ -148,20 +174,12 @@ export function UploadPage() {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3.5">
-          {armed && healthReady && left !== undefined ? (
-            <p data-testid="auto-countdown" className="flex items-center gap-2 text-sm text-accent" aria-live="polite">
-              Model {left} sn içinde oluşturuluyor…
-              <button type="button" onClick={() => setCancelledSig(sig)} className="btn px-2 py-0.5 text-xs">İptal</button>
-            </p>
-          ) : (
-            <p data-testid={armed && !healthReady ? "auto-wait" : undefined}
-              className={`text-sm ${canSubmit ? "text-accent" : armed ? "text-warn" : "text-dim"}`} aria-live="polite">{reason}</p>
-          )}
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
+          <p className={`text-sm ${canSubmit ? "text-accent" : "text-dim"}`} aria-live="polite">{reason}</p>
           <button
             disabled={!canSubmit}
             onClick={() => void start()}
-            className="btn btn-primary px-6 py-2.5 text-[15px]"
+            className="btn btn-primary shrink-0 px-4 py-2.5 text-[15px] sm:px-6"
           >
             Modeli oluştur
           </button>

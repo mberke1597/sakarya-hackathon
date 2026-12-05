@@ -168,12 +168,87 @@ def _quality_warnings(name, m, warnings):
         warnings.append(f"{lbl.capitalize()} fotoğrafında baş yana yatık. Başınızı dik tutun.")
 
 
+BOTTOM_PITCH_SIGN = -1.0   # camera BELOW the face -> MediaPipe pitch believed negative
+BOTTOM_PITCH_RANGE = (15.0, 75.0)
+BOTTOM_LIKE_PITCH = 25.0   # sign*pitch above this -> the photo is a from-below shot
+OBLIQUE_LO = 20.0          # |yaw| in [OBLIQUE_LO, PROFILE_YAW] -> oblique
+PROFILE_YAW = 68.0         # |yaw| above this (or no face found) -> profile
+FRONT_MAX_AUTO = 50.0      # the front photo must be at most this turned
+MIN_FACES_TOTAL = 3
+ALL_LABELS = REQUIRED + OPTIONAL
+
+
+def _assign(items, per, user_bottom):
+    """items: {key: user_label}. Returns (assign {label: key}, bottom_key|None, unused [key], notes [str])."""
+    notes, unused = [], []
+    bottom = None
+    pool = {}
+    # bottom candidates
+    for k, m in per.items():
+        if not m["face_found"]:
+            continue
+        p = m.get("pitch")
+        if p is not None and BOTTOM_PITCH_SIGN * p > BOTTOM_LIKE_PITCH and abs(m.get("yaw", 0)) < 50:
+            if bottom is None or k == user_bottom:
+                bottom = k
+    if bottom is None and user_bottom in per:
+        m = per[user_bottom]
+        frontal = m["face_found"] and abs(m.get("yaw", 90)) < 15 and BOTTOM_PITCH_SIGN * m.get("pitch", 0) < 8
+        if not frontal:
+            bottom = user_bottom
+    for k in per:
+        if k != bottom:
+            pool[k] = per[k]
+    found = {k: m for k, m in pool.items() if m["face_found"] and m.get("yaw") is not None}
+    unknown = [k for k, m in pool.items() if k not in found]
+    assign = {}
+    if not found:
+        return assign, bottom, list(pool), notes
+    front = min(found, key=lambda k: abs(found[k]["yaw"]))
+    if abs(found[front]["yaw"]) > FRONT_MAX_AUTO:
+        return assign, bottom, list(pool), notes
+    assign["front"] = front
+    rest = {k: m for k, m in found.items() if k != front}
+    obl = {k: m for k, m in rest.items() if abs(m["yaw"]) <= PROFILE_YAW}
+    prof_known = {k: m for k, m in rest.items() if abs(m["yaw"]) > PROFILE_YAW}
+    # obliques: by yaw sign (strongest first); the second photo on the same side goes to the other slot only if free
+    for k in sorted(obl, key=lambda k: -abs(obl[k]["yaw"]) if abs(obl[k]["yaw"]) >= OBLIQUE_LO else 1e3 - abs(obl[k]["yaw"])):
+        y = obl[k]["yaw"]
+        side = "right_45" if y > 0 else "left_45"
+        other = "left_45" if side == "right_45" else "right_45"
+        if abs(y) < OBLIQUE_LO:                 # almost frontal duplicate: only fills an empty oblique slot
+            slot = next((s for s in (side, other) if s not in assign), None)
+        else:
+            slot = side if side not in assign else (other if other not in assign else None)
+        if slot:
+            assign[slot] = k
+        else:
+            unused.append(k)
+    for k in sorted(prof_known, key=lambda k: -abs(prof_known[k]["yaw"])):
+        y = prof_known[k]["yaw"]
+        side = "right_profile" if y > 0 else "left_profile"
+        other = "left_profile" if side == "right_profile" else "right_profile"
+        slot = side if side not in assign else (other if other not in assign else None)
+        if slot:
+            assign[slot] = k
+        else:
+            unused.append(k)
+    # unknown (no face found: typically true profiles) -> free profile slots, preferring the user's own label
+    for k in unknown:
+        ul = items[k]
+        slot = ul if ul in OPTIONAL and ul not in assign else next((s for s in OPTIONAL if s not in assign), None)
+        if slot:
+            assign[slot] = k
+        else:
+            unused.append(k)
+    return assign, bottom, unused, notes
+
+
 def validate(uploads):
     t0 = time.time()
     warnings, per = [], {}
-    paths = {k: v for k, v in uploads.items() if v and k in REQUIRED + OPTIONAL}
+    paths = {k: v for k, v in uploads.items() if v and k in ALL_LABELS + ("bottom",)}
 
-    # ---- required present & readable --------------------------------------------------------
     for k in REQUIRED:
         if k not in paths:
             return _fail(f"{LABEL_TR[k].capitalize()} fotoğrafı eksik. Lütfen yükleyin.", warnings, per, t0)
@@ -182,61 +257,46 @@ def validate(uploads):
         try:
             imgs[k] = load_rgb(p)
         except Exception:
-            if k in REQUIRED:
-                return _fail(f"{LABEL_TR[k].capitalize()} fotoğrafı açılamadı. Lütfen JPG veya PNG yükleyin.", warnings, per, t0)
-            warnings.append(f"{LABEL_TR[k].capitalize()} fotoğrafı açılamadı ve kullanılmayacak.")
+            warnings.append(f"{LABEL_TR.get(k, 'Alttan').capitalize()} fotoğrafı açılamadı ve kullanılmayacak.")
     for k, img in imgs.items():
         per[k] = analyse(img)
+    LABEL_TR_B = dict(LABEL_TR, bottom="alttan")
 
-    # ---- blocking face checks on required views ---------------------------------------------
-    for k in REQUIRED:
-        m = per[k]
-        if not m["face_found"]:
-            return _fail(f"{LABEL_TR[k].capitalize()} fotoğrafında yüz bulunamadı. Yüzün net göründüğü bir fotoğraf yükleyin.", warnings, per, t0)
-        if m["face_w_px"] < MIN_FACE_PX:
-            return _fail(f"{LABEL_TR[k].capitalize()} fotoğrafında yüz çok küçük. Yüz kadrajın büyük bölümünü kaplamalı.", warnings, per, t0)
+    # ---- photos whose face is unusably tiny are dropped (a small face is only a warning) -----
+    tiny = [k for k, m in per.items() if m["face_found"] and m["face_w_px"] < MIN_FACE_PX / 2]
+    for k in tiny:
+        warnings.append(f"{LABEL_TR_B[k].capitalize()} fotoğrafında yüz çok küçük; bu fotoğraf kullanılamadı. "
+                        "Yüz kadrajın büyük bölümünü kaplamalı.")
+    live = {k: m for k, m in per.items() if k not in tiny}
+    n_faces = sum(1 for m in live.values() if m["face_found"])
+    if n_faces < MIN_FACES_TOTAL:
+        return _fail("Yüklenen fotoğraflarda yeterli sayıda yüz bulunamadı (en az 3 fotoğrafta yüz görünmeli). "
+                     "Yüzün net göründüğü fotoğraflar yükleyin.", warnings, per, t0)
 
-    # ---- view labelling: swap obliques / profiles if the user mixed up left and right -------
-    names = {k: k for k in imgs}  # label -> image key
-    yr, yl = per["right_45"].get("yaw"), per["left_45"].get("yaw")
-    if yr is not None and yl is not None and yr < 0 < yl:
-        names["right_45"], names["left_45"] = "left_45", "right_45"
-        warnings.append("Sağ ve sol çapraz fotoğraflar yer değiştirmiş görünüyordu; otomatik olarak düzeltildi.")
-    if "right_profile" in imgs and "left_profile" in imgs:
-        pr, pl = per["right_profile"].get("yaw"), per["left_profile"].get("yaw")
-        if pr is not None and pl is not None and pr < 0 < pl:
-            names["right_profile"], names["left_profile"] = "left_profile", "right_profile"
-            warnings.append("Sağ ve sol profil fotoğraflar yer değiştirmiş görünüyordu; otomatik olarak düzeltildi.")
+    # ---- auto-assign every photo to a slot by its measured angle -----------------------------
+    assign, bottom_key, unused, _ = _assign({k: k for k in live}, live, "bottom" if "bottom" in live else None)
+    if "front" not in assign:
+        return _fail("Yüze karşıdan bakan (ön) bir fotoğraf bulunamadı. En az bir fotoğrafta baş kameraya "
+                     "karşıdan bakmalı.", warnings, per, t0)
+    moved = [f"{LABEL_TR_B[k]} → {LABEL_TR_B[lbl]}" for lbl, k in assign.items() if k != lbl]
+    if bottom_key and bottom_key != "bottom":
+        moved.append(f"{LABEL_TR_B[bottom_key]} → alttan")
+    if moved:
+        warnings.append("Fotoğraflar açılarına göre otomatik yerleştirildi: " + "; ".join(moved) + ".")
+    for k in unused:
+        warnings.append(f"{LABEL_TR_B[k].capitalize()} fotoğrafı için uygun bir yer kalmadı (aynı açıdan fazla fotoğraf); kullanılmayacak.")
+    for k in live:
+        if k not in assign.values() and k != bottom_key and k not in unused:
+            unused.append(k)
+    for need in ("right_45", "left_45"):
+        if need not in assign:
+            warnings.append(f"{LABEL_TR[need].capitalize()} için uygun açıda fotoğraf bulunamadı; model eldeki açılarla "
+                            "oluşturuldu (sonuç daha az doğru olabilir).")
 
-    # ---- pose sanity (after correction) -------------------------------------------------------
-    yf = per["front"].get("yaw")
+    names = dict(assign)  # label -> image key
+    yf = per[names["front"]].get("yaw")
     if yf is not None and abs(yf) > FRONT_MAX_YAW:
         warnings.append("Ön fotoğrafta baş tam karşıya bakmıyor. Kameraya düz bakarak çekmek sonucu iyileştirir.")
-    for lbl in ("right_45", "left_45"):
-        y = per[names[lbl]].get("yaw")
-        if y is None:
-            continue
-        sign_ok = (y > 0) if lbl == "right_45" else (y < 0)
-        if not sign_ok:
-            warnings.append(f"{LABEL_TR[lbl].capitalize()} fotoğrafında baş beklenen yöne dönük görünmüyor.")
-        elif abs(y) < OBLIQUE_MIN_YAW:
-            warnings.append(f"{LABEL_TR[lbl].capitalize()} fotoğrafında baş yeterince dönük değil (yaklaşık 45° olmalı).")
-        elif abs(y) > OBLIQUE_MAX_YAW:
-            warnings.append(f"{LABEL_TR[lbl].capitalize()} fotoğrafında baş fazla dönük (yaklaşık 45° olmalı).")
-    # Profiles: MediaPipe usually finds NO face on a true 90° profile, so a detection miss is the
-    # expected case and gets no warning. Only warn when a face IS found and the pose is clearly wrong.
-    for lbl in OPTIONAL:
-        if lbl not in names:
-            continue
-        y = per[names[lbl]].get("yaw")
-        if y is None:
-            continue
-        if abs(y) < PROFILE_MIN_YAW:
-            warnings.append(f"{LABEL_TR[lbl].capitalize()} fotoğrafında baş yeterince yana dönük değil (tam yandan çekilmeli).")
-        elif (y > 0) != (lbl == "right_profile"):
-            warnings.append(f"{LABEL_TR[lbl].capitalize()} fotoğrafında baş ters yöne dönük görünüyor. Sağ ve sol profili kontrol edin.")
-
-    # ---- per-image quality warnings ------------------------------------------------------------
     for lbl in ORDER:
         if lbl in names:
             _quality_warnings(lbl, per[names[lbl]], warnings)
@@ -244,7 +304,29 @@ def validate(uploads):
     ordered_names = [lbl for lbl in ORDER if lbl in names]
     ordered_paths = [paths[names[lbl]] for lbl in ordered_names]
     return {"ok": True, "error": None, "warnings": warnings, "ordered_paths": ordered_paths,
-            "ordered_names": ordered_names, "per_image": per, "seconds": round(time.time() - t0, 2)}
+            "ordered_names": ordered_names, "per_image": per, "assignment": dict(names),
+            "bottom_path": paths[bottom_key] if bottom_key else None, "seconds": round(time.time() - t0, 2)}
+
+
+def check_bottom(path):
+    """Optional from-below photo (texture only). Never blocking: {"face_found", "pitch", "warnings"}."""
+    out = {"face_found": False, "pitch": None, "warnings": []}
+    try:
+        m = analyse(load_rgb(path))
+    except Exception:
+        out["warnings"].append("Alttan fotoğraf açılamadı ve kullanılmayacak.")
+        return out
+    out["face_found"] = bool(m.get("face_found"))
+    if not out["face_found"]:
+        out["warnings"].append("Alttan fotoğrafta yüz algılanamadı; çok dik açı olabilir. "
+                               "Telefonu biraz daha öne alıp (30–45°) tekrar çekin.")
+        return out
+    p = m.get("pitch")
+    out["pitch"] = p
+    if p is not None and not (BOTTOM_PITCH_RANGE[0] <= BOTTOM_PITCH_SIGN * p <= BOTTOM_PITCH_RANGE[1]):
+        out["warnings"].append("Alttan fotoğraf burun altını göstermiyor gibi görünüyor. "
+                               "Telefonu çenenin altına tutup yukarı doğru çekin.")
+    return out
 
 
 def _fail(msg, warnings, per, t0):

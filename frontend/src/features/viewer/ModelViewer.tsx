@@ -1,4 +1,6 @@
 import { Component, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { buildChangesJson, downloadBlob, downloadJson } from "@/features/export/exportFiles";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import { NoseEditorPanel } from "@/features/nose-editor/NoseEditorPanel";
 import { useNoseEditor } from "@/features/nose-editor/useNoseEditor";
@@ -7,7 +9,7 @@ import { DownloadIcon, EyeIcon, ResetIcon, UndoIcon } from "@/components/ui/icon
 import { CameraPresets } from "./CameraPresets";
 import { ViewerCanvas, type Bounds, type CameraRequest, type ExportFn } from "./ViewerCanvas";
 
-class Boundary extends Component<{ children: ReactNode }, { err?: string }> {
+export class Boundary extends Component<{ children: ReactNode }, { err?: string }> {
   state: { err?: string } = {};
   static getDerivedStateFromError(e: Error) { return { err: e.message }; }
   render() {
@@ -20,11 +22,12 @@ class Boundary extends Component<{ children: ReactNode }, { err?: string }> {
 const NO_TOOLS: NoseToolRegion[] = [];
 
 export function ModelViewer({ url }: { url: string }) {
-  const { reset, regionsUrl, metaUrl, markReady, startedAt, readyAt } = useReconstruction();
-  const ed = useNoseEditor(regionsUrl, metaUrl);
+  const { reset, markReady, startedAt, readyAt, jobId } = useReconstruction();
+  const nav = useNavigate();
+  const ed = useNoseEditor();
+  const { activeId, setActiveId } = ed;
   const [bounds, setBounds] = useState<Bounds>();
   const [request, setRequest] = useState<CameraRequest>();
-  const [activeId, setActiveId] = useState<string>();
   const [comparing, setComparing] = useState(false);
   const exportRef = useRef<ExportFn | null>(null);
   const loaded = !!bounds;
@@ -50,19 +53,41 @@ export function ModelViewer({ url }: { url: string }) {
   const doExport = async () => {
     if (!exportRef.current) return;
     const buf = await exportRef.current();
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([buf], { type: "model/gltf-binary" }));
-    a.download = "burun-duzenlenmis.glb";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    downloadBlob(new Blob([buf], { type: "model/gltf-binary" }), "burun-duzenlenmis.glb");
   };
+  const doJson = () => downloadJson(buildChangesJson({ jobId, tools: ed.regions?.tools ?? NO_TOOLS, values: ed.values, scaleToMm: ed.scaleToMm }));
+  const canCompare = loaded && !!ed.regions && ed.regions.tools.length > 0 && !toolsProblem;
 
   const holdBefore = (on: boolean) => () => setComparing(on);
-  const total = startedAt && readyAt ? ((readyAt - startedAt) / 1000).toFixed(1) : null;
+  // Sayfa ?job= ile yeniden açıldıysa tarayıcı süresi yoktur: sunucunun işlem süresini göster.
+  const clientTotal = startedAt && readyAt ? (readyAt - startedAt) / 1000 : undefined;
+  const total = (clientTotal ?? ed.meta?.processing_seconds)?.toFixed(1) ?? null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_22rem] gap-5">
-      <div className="relative h-[calc(100vh-8.5rem)] min-h-[500px] overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="relative min-w-0">
+          {loaded && (
+            <div className="glass mb-2 flex flex-wrap items-center gap-0.5 p-1 lg:absolute lg:right-3 lg:top-3 lg:z-10 lg:mb-0 lg:max-w-[calc(100%-1.5rem)] lg:justify-end" role="toolbar" aria-label="Düzenleme araçları">
+              <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
+              <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
+              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+              <button
+                className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
+                aria-pressed={comparing}
+                onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
+                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
+                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
+                title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
+              <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
+              <button className="btn btn-quiet btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
+              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+              <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
+              <button className="btn btn-primary btn-sm" disabled={!canCompare} data-testid="compare-btn"
+                title="Önce / sonra modelini farklı açılardan karşılaştırın"
+                onClick={() => nav("/compare" + (jobId ? `?job=${jobId}` : ""))}>Karşılaştır</button>
+            </div>
+          )}
+      <div className="relative h-[56vh] min-h-[340px] touch-none overflow-hidden lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
         <Boundary>
           <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
             tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
@@ -78,34 +103,18 @@ export function ModelViewer({ url }: { url: string }) {
         )}
 
         {total && (
-          <span className="glass num absolute left-3 top-3 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
-            Hazır olma süresi <span className="font-semibold text-fg">{total} sn</span>
+          <span className="glass num absolute bottom-3 left-3 sm:bottom-12 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
+            {clientTotal != null ? "Hazır olma süresi" : "İşlem süresi"} <span className="font-semibold text-fg">{total} sn</span>
           </span>
         )}
 
-        {loaded && (
-          <div className="glass absolute right-3 top-3 flex items-center gap-0.5 p-1" role="toolbar" aria-label="Düzenleme araçları">
-            <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
-            <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
-            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-            <button
-              className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
-              aria-pressed={comparing}
-              onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
-              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
-              onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
-              title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
-            <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
-            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-            <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
-          </div>
-        )}
 
         {comparing && <span className="glass absolute bottom-10 left-1/2 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn">Orijinal model gösteriliyor</span>}
-        <p className="glass pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık.</p>
+        <p className="glass pointer-events-none absolute bottom-3 left-3 hidden px-2.5 sm:block py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
+      </div>
       </div>
 
-      <aside className="card h-[calc(100vh-8.5rem)] min-h-[500px] space-y-7 overflow-y-auto p-4">
+      <aside className="card space-y-7 p-4 lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] lg:overflow-y-auto">
         <CameraPresets active={request?.preset} onPick={go} />
         <hr className="border-line" />
         {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-danger/40 p-3 text-sm text-danger">Burun araçları yüklenemedi: {ed.error}</p>}

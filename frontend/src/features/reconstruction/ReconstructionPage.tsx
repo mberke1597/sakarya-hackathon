@@ -7,7 +7,7 @@ import { useReconstruction } from "./ReconstructionContext";
 
 const INPUT_TR: Record<string, string> = {
   front: "ön fotoğraf", left_45: "sol çapraz fotoğraf", right_45: "sağ çapraz fotoğraf",
-  left_profile: "sol profil fotoğraf", right_profile: "sağ profil fotoğraf", video: "video",
+  left_profile: "sol profil fotoğraf", right_profile: "sağ profil fotoğraf", bottom: "alttan fotoğraf", video: "video",
 };
 
 export function ReconstructionPage() {

@@ -21,15 +21,31 @@ export interface NoseToolRegion {
   vertices: number[];
   weights: number[];
 }
+export interface MeasurementLine {
+  id: string;
+  label: string;
+  view?: CameraPresetId;
+  /** Mesafe: iki donum noktasi adi */
+  from?: string;
+  to?: string;
+  /** Aci: [uc, tepe, uc] donum noktasi adlari (Y-Z duzleminde) */
+  angle?: [string, string, string];
+}
+export interface Anchor { vertex: number; position: Vec3 }
 export interface RegionsFile {
   schema_version: string;
   units: string;
   vertex_order?: string;
   axes: { up: string; forward: string; right: string; left?: string };
   tools: NoseToolRegion[];
+  anchors?: Record<string, Anchor>;
+  measurement_lines?: MeasurementLine[];
 }
 export interface MetaFile {
   scale_to_mm?: number;
   stage_seconds?: Record<string, number>;
   warnings?: string[];
+  /** Orijinal modelin olcumleri (mm / derece) */
+  measurements?: Record<string, number>;
+  processing_seconds?: number;
 }

@@ -51,14 +51,14 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
         onKeyDown={(e) => { if (!file && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
         onDragLeave={() => setDrag(false)}
-        onDrop={(e) => { e.preventDefault(); setDrag(false); accept(e.dataTransfer.files[0]); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length > 1) { setDrag(false); return; } e.preventDefault(); setDrag(false); accept(e.dataTransfer.files[0]); }}
         onClick={() => !file && open()}
         className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[10px] border text-center transition-colors duration-200
           ${drag ? "border-accent bg-accent/10" : file ? "border-line bg-ink" : "cursor-pointer border-dashed border-line-strong bg-ink/60 hover:border-accent/60 hover:bg-ink"}`}
       >
         {file && preview ? (
           isVideo ? <video src={preview} className="h-full w-full object-cover" muted controls />
-                  : <img src={preview} alt={title} className="h-full w-full object-cover" />
+                  : <img src={preview} alt={title} className="h-full w-full object-contain" />
         ) : (
           <div className="flex flex-col items-center gap-2 px-4">
             <PoseGlyph slot={slot} />
@@ -68,7 +68,7 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
         )}
       </div>
 
-      <input ref={input} type="file" hidden accept={isVideo ? "video/*" : "image/jpeg,image/png,image/webp"}
+      <input ref={input} type="file" hidden accept={isVideo ? "video/*" : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"}
         onChange={(e) => { accept(e.target.files?.[0]); e.target.value = ""; }} />
 
       {file && (

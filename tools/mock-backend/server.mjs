@@ -13,7 +13,7 @@ const STAGE_MS = Number(process.env.STAGE_SECONDS ?? 1.2) * 1000;
 const QUEUE_MS = 1500;
 const STAGES = ["p1_validate", "p2_preprocess", "p3_fit", "p4_nose", "p5_texture", "p6_export"];
 const REQUIRED = { front: "ön", left_45: "sol çapraz", right_45: "sağ çapraz" };
-const FIELDS = ["front", "left_45", "right_45", "left_profile", "right_profile", "video"];
+const FIELDS = ["front", "left_45", "right_45", "left_profile", "right_profile", "bottom", "video"];
 
 const t0 = Date.now();
 const head = buildHead();
@@ -75,7 +75,7 @@ const server = http.createServer((req, res) => {
     if (m[2] === "model.glb") { res.writeHead(200, { ...cors, "Content-Type": "model/gltf-binary" }); return res.end(head.glb); }
     if (m[2] === "regions.json") return json(res, 200, head.regions);
     return json(res, 200, { ...head.meta, stage_seconds: Object.fromEntries(STAGES.map((s) => [s, STAGE_MS / 1000])), input_mode: j.mode, inputs_used: j.mode === "video" ? ["video"] : j.fields,
-      fit_inputs: j.mode === "video" ? ["video_left_45", "video_front", "video_right_45", "video_-70", "video_+70"] : j.fields, warnings: j.warnings });
+      fit_inputs: j.mode === "video" ? ["video_left_45", "video_front", "video_right_45", "video_-70", "video_+70"] : j.fields.filter((k) => k !== "bottom"), warnings: j.warnings });
   }
   if (url.pathname === "/jobs" && req.method === "DELETE") { const n = jobs.size; jobs.clear(); return json(res, 200, { deleted: true, count: n }); }
   detail(res, 404, "Bulunamadı.");

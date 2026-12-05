@@ -1,8 +1,12 @@
-# Frontend ↔ Backend Arayüz Sözleşmesi (v0.3.1)
+# Frontend ↔ Backend Arayüz Sözleşmesi (v0.3.2)
 
-Bu belge, desktop web frontend'in backend'den beklediği API'yi ve dosya formatlarını tanımlar. **Durum: v0.3.1** (v0.3 gerçek uçtan uca testten, 63,8 sn, sonra güncellenmişti; v0.3.1 frontend durumunu işler). **Bu repodaki tek sözleşme belgesi budur (`docs/spec.md`); kökte `spec.md` yoktur.** Yedekler: `spec_v0.1.md`, `spec_v0.2.md`. Değişiklik olursa frontend tarafında `src/types/api.ts` ve `src/types/model.ts` güncellenir. Kesinleşen sürümü bu belgeye işleyin.
+Bu belge, desktop web frontend'in backend'den beklediği API'yi ve dosya formatlarını tanımlar. **Durum: v0.3.2** (v0.3.2: isteğe bağlı `bottom` alanı, yalnızca doku; v0.3.1 frontend durumunu işler; v0.3 gerçek uçtan uca testten, 63,8 sn, sonra güncellenmişti; v0.3.1 frontend durumunu işler). **Bu repodaki tek sözleşme belgesi budur (`docs/spec.md`); kökte `spec.md` yoktur.** Yedekler: `spec_v0.1.md`, `spec_v0.2.md`. Değişiklik olursa frontend tarafında `src/types/api.ts` ve `src/types/model.ts` güncellenir. Kesinleşen sürümü bu belgeye işleyin.
 
 Frontend; reconstruction, preprocessing veya burun iyileştirme algoritması çalıştırmaz. Yalnızca aşağıdaki çıktıları tüketir.
+
+## Değişiklik Günlüğü (v0.3.1 → v0.3.2)
+
+- Yeni isteğe bağlı multipart alanı `bottom` (alttan, burun altı fotoğrafı): **yalnızca dokuya** katkı verir, fitting'e girmez (`fit_inputs`'ta yer almaz, 5 görüntü sınırı değişmez). Kamera, yüz noktalarından otomatik kestirilir; kestirilemezse iş yine tamamlanır, `warnings`'e not düşülür. `meta.json > inputs_used` "bottom" içerebilir, `meta.json > bottom_view` ayrıntı verir (§6).
 
 ## Değişiklik Günlüğü (v0.3 → v0.3.1)
 
@@ -108,6 +112,7 @@ Frontend burun araçlarını `regions.json` içindeki falloff ağırlıklarıyla
 | `left_45` | image | Fotoğraf modlarında evet | Sol çapraz (−45°) |
 | `right_profile` | image | Hayır | Sağ profil (+90°) |
 | `left_profile` | image | Hayır | Sol profil (−90°) |
+| `bottom` | image | Hayır | Alttan (burun altı): telefon çenenin altında, yukarı doğru çekim (~30–45°). **Yalnızca doku**; `fit_inputs`'a girmez |
 | `video` | video | Video modlarında evet | Baş çevirme videosu (6–10 sn: önce ön, yavaşça bir yana profile kadar, sonra diğer yana). Fotoğraflarla birlikte kullanımı `VIDEO_MODE`'a bağlıdır (aşağıda) |
 
 **Girdi modları (gönderilen alanlardan otomatik anlaşılır, `meta.json > input_mode`):**
@@ -467,6 +472,8 @@ Gerçek çıktı (`test_person1_api/meta.json`):
   - `input_mode`: `"photos"` | `"video"` | `"photos+video"`.
   - `inputs_used`: fitting'de kullanılan **yüklemeler** (alan adları; video kullanıldıysa `"video"`). Ör. `["left_45", "front", "right_45", "video"]`.
   - `fit_inputs`: fitting'e giren görüntüler, soldan sağa sırayla. Video kareleri `video_<yaw>` (ör. `"video_-67"`, `"video_+63"`); sadece video modunda `video_left_45`, `video_front`, `video_right_45` ve `video_<yaw>` ekleri (`inputs_used` = `["video"]`).
+  - `bottom` varsa ve kullanılabildiyse `inputs_used` içinde `"bottom"` yer alır (ama `fit_inputs`'ta yer almaz).
+  - `bottom_view` (yalnızca `bottom` gönderildi ve yüz bulundu ise): `{"used": bool, "reason": str, "inliers": int, "reproj_px": float, "focal_scale": float, "elevation_deg": float, "seconds": float}`. `used=false` ise `reason` nedeni verir (ör. "camera not below") ve `warnings`'e "Alttan fotoğraf hizalanamadı; modelde kullanılmadı." eklenir.
   - `video_mode`: `replace_profiles` veya `fill_missing`.
   - `not_in_fit` (opsiyonel): yüklenip fitting'e girmeyen fotoğraflar (ör. video kareleri profillerin yerini aldıysa).
 - **Bilgi alanları:** `n_vertices_glb`, `n_vertices_flame`, `texture_coverage` (UV haritasının fotoğraflarla kaplanan oranı), `n_views` (fitting'e giren görüntü sayısı).
