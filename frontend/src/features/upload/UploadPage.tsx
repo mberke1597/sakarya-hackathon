@@ -29,7 +29,7 @@ export function UploadPage() {
   const sig = ready ? `${mode}|${modeSlots(mode).map((k) => { const f = files[k]; return f ? `${k}:${f.name}:${f.size}:${f.lastModified}` : ""; }).join("|")}` : "";
   const [cancelledSig, setCancelledSig] = useState<string>();
   const [left, setLeft] = useState<number>();
-  const submittedSig = useRef<string>();
+  const submittedSig = useRef<string | undefined>(undefined);
   const start = useCallback(async () => {
     submittedSig.current = sig;
     setLeft(undefined);
