@@ -139,6 +139,10 @@ setup_weights() {
   gdl 1SDV_8_qWTe__rX_8e4Fi-BE3aES0YzJY "$W/pretrained_weights/uv.ckpt"      2000000000
   gdl 1KYYlpN-KGrYMVcAOT22NkVQC0UAfycMD "$W/pretrained_weights/normals.ckpt" 1300000000
   gdl 1nVkaSbxy3NeqblwMTGvLg4nF49cI_99C "$W/pipnet_snapshots/WFLW/pip_32_16_60_r18_l2_l1_10_1_nb10/epoch59.pth" 40000000
+  if ! size_ge "$W/face_landmarker.task" 3000000; then
+    say "downloading MediaPipe face_landmarker.task (public, 3.7 MB)"
+    curl -fsSL -o "$W/face_landmarker.task" https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task       || die "could not download face_landmarker.task (no internet?)"
+  fi
   say "weights OK"
 }
 

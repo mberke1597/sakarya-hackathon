@@ -88,6 +88,7 @@ ENV TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 \
     WANDB_MODE=disabled \
     P3DMM_COMPILE=1 \
     PYTHONPATH=/root/pixel3dmm/src/pixel3dmm/preprocessing/PIPNet/FaceBoxesV2 \
+    FACE_LANDMARKER_TASK=/weights/face_landmarker.task \
     JOBS_DIR=/data/jobs \
     TMPDIR=/data/tmp \
     TORCH_HOME=/root/.cache/torch \
