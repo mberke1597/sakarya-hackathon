@@ -1,0 +1,1 @@
+{"schema_version": "0.2", "processing_seconds": 0, "scale_to_mm": 1000, "note": "mock", "stage_seconds": {"p1_validate": 0, "p2_preprocess": 0, "p3_fit": 0, "p4_nose": 0, "p5_texture": 0, "p6_export": 0}}

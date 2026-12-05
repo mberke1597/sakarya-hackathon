@@ -1,0 +1,107 @@
+import { type ElementRef, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Environment, OrbitControls, useGLTF } from "@react-three/drei";
+import * as THREE from "three";
+import type { CameraPresetId, NoseToolRegion, RegionsFile } from "@/types/model";
+import { applyTools } from "@/features/nose-editor/deformation";
+import { presetDirection } from "./cameraMath";
+
+export interface Bounds { center: THREE.Vector3; radius: number }
+export interface CameraRequest { preset: CameraPresetId; nonce: number }
+
+interface HeadProps {
+  url: string;
+  tools: NoseToolRegion[];
+  values: Record<string, number>;
+  scaleToMm: number;
+  onLoaded: (b: Bounds) => void;
+}
+
+function Head({ url, tools, values, scaleToMm, onLoaded }: HeadProps) {
+  const gltf = useGLTF(url);
+  const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
+  const mesh = useMemo(() => {
+    let found: THREE.Mesh | undefined, first: THREE.Mesh | undefined;
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      first ??= m;
+      if (m.name === "head") found = m;
+    });
+    const m = found ?? first;
+    if (m) m.geometry = m.geometry.clone(); // orijinal GLB geometrisine dokunma
+    return m;
+  }, [scene]);
+  const orig = useMemo(() => (mesh ? (mesh.geometry.getAttribute("position").array as Float32Array).slice() : undefined), [mesh]);
+
+  useLayoutEffect(() => {
+    if (!mesh) return;
+    mesh.geometry.computeBoundingSphere();
+    const s = mesh.geometry.boundingSphere!;
+    onLoaded({ center: s.center.clone(), radius: s.radius });
+  }, [mesh]);
+
+  useLayoutEffect(() => {
+    if (mesh && orig) applyTools(orig, mesh.geometry, tools, values, scaleToMm);
+  }, [mesh, orig, tools, values, scaleToMm]);
+
+  // Yalnızca kendi klonladığımız geometriyi serbest bırak. Materyal/texture ve önbellek useGLTF'e aittir;
+  // burada silmek StrictMode'da (effect iki kez çalışır) modelin kaybolup yeniden yüklenmesine yol açıyordu.
+  useEffect(() => () => { mesh?.geometry.dispose(); }, [mesh]);
+  return <primitive object={scene} />;
+}
+
+function CameraRig({ bounds, axes, request }: { bounds?: Bounds; axes?: RegionsFile["axes"]; request?: CameraRequest }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as unknown as ElementRef<typeof OrbitControls> | null;
+  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; t: number } | null>(null);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (!bounds || !axes || !controls) return;
+    const preset = request?.preset ?? "front";
+    const dist = bounds.radius * 3.2;
+    const to = bounds.center.clone().add(presetDirection(preset, axes).multiplyScalar(dist));
+    controls.target.copy(bounds.center);
+    if (first.current) { camera.position.copy(to); controls.update(); first.current = false; return; }
+    // kamerayı hedefe göre yay üzerinde yumuşakça taşı
+    anim.current = { from: camera.position.clone(), to, t: 0 };
+  }, [bounds, axes, request?.nonce, controls]);
+
+  useFrame((_, dt) => {
+    const a = anim.current;
+    if (!a || !bounds || !controls) return;
+    a.t = Math.min(1, a.t + dt / 0.6);
+    const e = a.t * a.t * (3 - 2 * a.t);
+    const from = a.from.clone().sub(bounds.center), to = a.to.clone().sub(bounds.center);
+    const len = THREE.MathUtils.lerp(from.length(), to.length(), e);
+    const dir = new THREE.Quaternion();
+    dir.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+    const part = new THREE.Quaternion().slerp(dir, e);
+    camera.position.copy(from.normalize().applyQuaternion(part).multiplyScalar(len).add(bounds.center));
+    controls.update();
+    if (a.t >= 1) anim.current = null;
+  });
+  return null;
+}
+
+interface Props extends Omit<HeadProps, "onLoaded"> {
+  bounds?: Bounds;
+  axes?: RegionsFile["axes"];
+  request?: CameraRequest;
+  onLoaded: (b: Bounds) => void;
+}
+
+export function ViewerCanvas({ bounds, axes, request, ...head }: Props) {
+  return (
+    <Canvas camera={{ position: [0, 0, 0.5], fov: 35, near: 0.01, far: 20 }} dpr={[1, 2]}>
+      <color attach="background" args={["#0b1220"]} />
+      <ambientLight intensity={0.6} />
+      <directionalLight position={[1, 1.5, 2]} intensity={2} />
+      <Environment preset="studio" />
+      <Suspense fallback={null}><Head {...head} /></Suspense>
+      <OrbitControls makeDefault enableDamping />
+      <CameraRig bounds={bounds} axes={axes} request={request} />
+    </Canvas>
+  );
+}

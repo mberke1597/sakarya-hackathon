@@ -1,0 +1,32 @@
+import type { SlotKey } from "@/types/api";
+
+export const REQUIRED: SlotKey[] = ["front", "right_45", "left_45"];
+export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile", "video"];
+
+export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
+  front: { title: "Ön (Front)", hint: "Kameraya doğrudan bakın" },
+  right_45: { title: "Sağ oblik (+45°)", hint: "Yüzü sağa yaklaşık 45° çevirin" },
+  left_45: { title: "Sol oblik (−45°)", hint: "Yüzü sola yaklaşık 45° çevirin" },
+  right_profile: { title: "Sağ profil (+90°)", hint: "İsteğe bağlı" },
+  left_profile: { title: "Sol profil (−90°)", hint: "İsteğe bağlı" },
+  video: { title: "Kısa video", hint: "İsteğe bağlı" },
+};
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+export const MAX_IMAGE_MB = 15;
+export const MAX_VIDEO_MB = 100;
+
+/** Hata mesajı döndürür; geçerliyse null. */
+export function validateFile(slot: SlotKey, f: File): string | null {
+  const isVideo = slot === "video";
+  const types = isVideo ? VIDEO_TYPES : IMAGE_TYPES;
+  if (!types.includes(f.type))
+    return isVideo ? "Desteklenmeyen biçim. MP4, MOV veya WebM yükleyin." : "Desteklenmeyen biçim. JPG, PNG veya WebP yükleyin.";
+  const max = (isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB) * 1024 * 1024;
+  if (f.size > max) return `Dosya çok büyük (en fazla ${isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB} MB).`;
+  if (f.size === 0) return "Dosya boş.";
+  return null;
+}
+
+export const allRequiredPresent = (files: Partial<Record<SlotKey, File>>) => REQUIRED.every((k) => !!files[k]);
