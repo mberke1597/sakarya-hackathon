@@ -197,6 +197,7 @@ class WarmPipeline:
         T = _Timer()
         t_all = time.time()
 
+        lb_json = images_dir + "_letterbox.json"           # written by inputs.prepare (original-photo mapping)
         with T("crop"):
             # run_cropping.main derives the job name from the folder name -> stage photos under <name>
             if os.path.basename(images_dir) != name:
@@ -205,6 +206,8 @@ class WarmPipeline:
                 shutil.copytree(images_dir, staged)
                 images_dir = staged
             self.run_cropping.main(images_dir)
+            if os.path.exists(lb_json):
+                shutil.copy(lb_json, f"{pre}/letterbox.json")
         with T("seg"):
             _bench = torch.backends.cudnn.benchmark
             torch.backends.cudnn.benchmark = False   # tracker sets it True globally; re-tunes per shape
