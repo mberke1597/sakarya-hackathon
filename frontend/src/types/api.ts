@@ -1,4 +1,4 @@
-// Backend sözleşmesi: spec.md v0.3 / model/README_API.md
+// Backend sözleşmesi: docs/spec.md v0.3.1 / backend/README_API.md
 export type JobStatus = "queued" | "processing" | "completed" | "failed";
 
 export interface ReconstructResponse {

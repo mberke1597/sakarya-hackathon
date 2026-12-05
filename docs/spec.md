@@ -1,8 +1,21 @@
-# Frontend ↔ Backend Arayüz Sözleşmesi (v0.3)
+# Frontend ↔ Backend Arayüz Sözleşmesi (v0.3.1)
 
-Bu belge, desktop web frontend'in backend'den beklediği API'yi ve dosya formatlarını tanımlar. **Durum: v0.3, gerçek uçtan uca testten (63,8 sn) sonra güncellendi.** Yedekler: `spec_v0.1.md`, `spec_v0.2.md`. Değişiklik olursa frontend tarafında `src/types/api.ts` ve `src/types/model.ts` güncellenir. Kesinleşen sürümü bu belgeye işleyin.
+Bu belge, desktop web frontend'in backend'den beklediği API'yi ve dosya formatlarını tanımlar. **Durum: v0.3.1** (v0.3 gerçek uçtan uca testten, 63,8 sn, sonra güncellenmişti; v0.3.1 frontend durumunu işler). **Bu repodaki tek sözleşme belgesi budur (`docs/spec.md`); kökte `spec.md` yoktur.** Yedekler: `spec_v0.1.md`, `spec_v0.2.md`. Değişiklik olursa frontend tarafında `src/types/api.ts` ve `src/types/model.ts` güncellenir. Kesinleşen sürümü bu belgeye işleyin.
 
 Frontend; reconstruction, preprocessing veya burun iyileştirme algoritması çalıştırmaz. Yalnızca aşağıdaki çıktıları tüketir.
+
+## Değişiklik Günlüğü (v0.3 → v0.3.1)
+
+Backend sözleşmesi değişmedi; değişenler frontend ve repo düzeni:
+
+- **Tek spec:** kökteki eski `spec.md` (v0.2) kaldırıldı. Sözleşme yalnızca `docs/spec.md`.
+- **Tek backend:** backend `backend/` içindeki FastAPI/WSL sunucusudur. Ayrı video kare servisi (port 8001, `/extract-frames`, `/video-to-reconstruct`; "Video Cropper") **kaldırıldı**. Video kare seçimi backend'de (`video_frames.py`, `VIDEO_MODE`) yapılır; frontend videoyu yalnızca `POST /reconstruct` içinde `video` alanıyla gönderir (§2).
+- **Frontend bağlantısı:** tarayıcı backend'e doğrudan değil, Vite proxy'si üzerinden gider: `/api/*` → `http://localhost:8000` (önek backend'e iletilmeden silinir, CORS gerekmez). Ortam değişkeni `VITE_API_URL` (varsayılan `/api`); eski `VITE_API_BASE_URL` kullanılmaz. Proxy hedefi `API_TARGET` ile değişir. Sonuç dosyası URL'leri (`/jobs/...`) frontend'de `/api` önekiyle çözülür.
+- **Mock backend:** GPU yokken `node tools/mock-backend/server.mjs` (port 8001) + `API_TARGET=http://localhost:8001 npm run dev`. Frontend içi mock servis kaldırıldı; tek mock bu sunucudur.
+- **Video yükleme arayüzü:** yükleme ekranında ayrı "Video" kartı (önizleme, süre uyarısı 4 sn altı/15 sn üstü, çekim ipuçları "5–10 sn, baş soldan sağa yavaşça döner", "Bonus puan" etiketi). Video fotoğrafların yerine geçmez; 3 zorunlu fotoğraf yine gerekir.
+- **Arayüz yenilendi:** koyu tema, teal vurgu; adım göstergesi (Fotoğraflar, Model, Düzenleme); fotoğraf kartlarında poz çizimi; 6 aşamalı (`p1`–`p6`) ilerleme çizgisi ve geçen süre; model ekranında araç çubuğu (Geri al, Sıfırla, Öncesi [basılı tut], GLB indir, Yeni oturum), ikonlu kamera görünümleri, araçlar **Profil** / **Genişlik** / **Gelişmiş** gruplarında. Yazı tipi yerel (Instrument Sans, `public/fonts`), harici CDN yok. İş mantığı ve sözleşme etkilenmedi.
+- **Yükleme ön kontrolü:** görsel ≤ 25 MB (backend sınırıyla aynı), video ≤ 100 MB, HEIC/HEIF tarayıcıda reddedilir (açıklayıcı mesaj).
+- **Sunucu durumu:** "Modeli oluştur" düğmesi `GET /health` `ready: true` olana kadar pasiftir; nedeni ekranda yazılır.
 
 ## Değişiklik Günlüğü (v0.2 → v0.3)
 
@@ -75,7 +88,7 @@ Frontend burun araçlarını `regions.json` içindeki falloff ağırlıklarıyla
 
 | Konu | Beklenti |
 |---|---|
-| Base URL | Frontend'de `VITE_API_BASE_URL` (varsayılan `http://localhost:8000`) |
+| Base URL | Frontend `VITE_API_URL` kullanır (varsayılan `/api`, Vite proxy'si → `http://localhost:8000`). Doğrudan adres verilirse örn. `http://localhost:8000` |
 | CORS | Frontend origin'i (`http://localhost:5173`, ayrıca yerel ağ IP'leri) için `GET`, `POST`, `DELETE`, `OPTIONS` ve tüm header'lara izin verilir |
 | Kimlik doğrulama | Yok (yerel/ağ demo) |
 | Hata yanıtı | HTTP 4xx/5xx + JSON `{ "detail": "insan okunur mesaj" }`. `detail` **her zaman Türkçe düz metindir** (eksik alan `422` dahil), doğrudan kullanıcıya gösterilebilir |
@@ -515,17 +528,17 @@ Kullanıcı düzenlemelerini şu JSON olarak indirir:
 
 ### v0.3 ile gelenler
 
-- [ ] **`displace` işlemi:** `operation` tipine `"displace"` ekle; `offsets?: [number, number, number][]` ve `max_deviation_mm?` alanları. Formül: `p'ᵢ = pᵢ + offsetsᵢ × value/100` (ağırlık çarpılmaz). `tip_lateral_shift` slider'ı 0–100 %.
-- [ ] **6 ek araç:** `basic: false` olanları (`radix_height`, `nose_length`, `columella_show`, `alar_flare`, `tip_lateral_shift`, `supratip_break`) ayrı bir "Gelişmiş" bölümünde göster. Aralık/birim/kamera dosyadan okunur.
-- [ ] Tiplere `basic`, `control_anchor`, `vertex_order`, `midline_x`, `anchors`, `measurement_lines` ekle.
+- [x] **`displace` işlemi:** `operation` tipine `"displace"` ekle; `offsets?: [number, number, number][]` ve `max_deviation_mm?` alanları. Formül: `p'ᵢ = pᵢ + offsetsᵢ × value/100` (ağırlık çarpılmaz). `tip_lateral_shift` slider'ı 0–100 %.
+- [x] **6 ek araç:** `basic: false` olanları (`radix_height`, `nose_length`, `columella_show`, `alar_flare`, `tip_lateral_shift`, `supratip_break`) ayrı bir "Gelişmiş" bölümünde göster. Aralık/birim/kamera dosyadan okunur.
+- [ ] Tiplere `basic` ve `offsets` eklendi; `control_anchor`, `vertex_order`, `midline_x`, `anchors`, `measurement_lines` henüz yok.
 - [ ] **Ölçüm paneli / çizgileri (F15):** `measurement_lines` çizgilerini `anchors[ad].vertex` ile düzenlenmiş mesh'ten çiz; "önce" değerleri `meta.json > measurements`, "sonra" değerleri canlı hesap (§6).
 - [ ] **Eksenler:** **+X = kişinin solu**. "Sağ profil" kamerası kişinin sağ tarafında (−X) durur ve +X yönüne bakar; sol/sağ kamera ön ayarlarını buna göre kontrol et.
-- [ ] **`GET /health`:** uygulama açılınca sorgula (ör. 5 sn'de bir); `ready: true` gelene kadar **"Model hazırlanıyor…"** göster. `phase: "error"` → "Sunucu başlatılamadı". Sunucu açılışı ~4,5 dk: **jüri testinden önce başlatılmalı.**
-- [ ] **HEIC:** iPhone fotoğraflarını yüklemeden önce **tarayıcıda JPEG'e çevir** (ör. `heic2any` kütüphanesi), ya da en azından `<input type="file" accept="image/jpeg,image/png,image/webp">` kullan (iOS Safari bu durumda JPEG'e çevirerek verir). Backend HEIC'i `415` ile reddeder.
-- [ ] **Hata mesajları:** `400`/`413`/`415`/`422` yanıtlarında `detail` Türkçe düz metindir; olduğu gibi göster (artık `422` de liste değil metin).
-- [ ] Ön kontrol sınırları: fotoğraf ≤ 25 MB (sunucu sınırı; 15 MB ön kontrol kalabilir), video ≤ 100 MB.
-- [ ] `failed` + zaman aşımı mesajı (8 dk) için ayrı bir şey gerekmez; `error` gösterilir, "Tekrar dene" düğmesi yeterli.
-- [ ] **Girdi önerisi:** 3 zorunlu fotoğraf + ya iki profil fotoğrafı ya da baş soldan sağa dönen kısa bir video (hedef 5 görüntü). Varsayılan modda video yüklenirse profil fotoğrafları yalnızca yedek olur.
+- [x] **`GET /health`:** uygulama açılınca sorgula (ör. 5 sn'de bir); `ready: true` gelene kadar **"Model hazırlanıyor…"** göster. `phase: "error"` → "Sunucu başlatılamadı". Sunucu açılışı ~4,5 dk: **jüri testinden önce başlatılmalı.**
+- [~] **HEIC (kısmen):** şimdilik tarayıcıda reddedilir ve JPG/PNG yüklenmesi istenir; otomatik JPEG'e çevirme yok. Eski not: iPhone fotoğraflarını yüklemeden önce **tarayıcıda JPEG'e çevir** (ör. `heic2any` kütüphanesi), ya da en azından `<input type="file" accept="image/jpeg,image/png,image/webp">` kullan (iOS Safari bu durumda JPEG'e çevirerek verir). Backend HEIC'i `415` ile reddeder.
+- [x] **Hata mesajları:** `400`/`413`/`415`/`422` yanıtlarında `detail` Türkçe düz metindir; olduğu gibi göster (artık `422` de liste değil metin).
+- [x] Ön kontrol sınırları: fotoğraf ≤ 25 MB (sunucu sınırı; 15 MB ön kontrol kalabilir), video ≤ 100 MB.
+- [x] `failed` + zaman aşımı mesajı (8 dk) için ayrı bir şey gerekmez; `error` gösterilir, "Tekrar dene" düğmesi yeterli.
+- [x] **Girdi önerisi (video kartında ipucu olarak):** 3 zorunlu fotoğraf + ya iki profil fotoğrafı ya da baş soldan sağa dönen kısa bir video (hedef 5 görüntü). Varsayılan modda video yüklenirse profil fotoğrafları yalnızca yedek olur.
 - [ ] Rapor/sonuç ekranında istenirse `meta.json > inputs_used` gösterilebilir ("Kullanılan: ön, çaprazlar, video").
 - [ ] (Opsiyonel) Ayarlar/yönetici ekranında "Tüm verileri sil" → `DELETE /jobs` (`409` gelirse "İş bitince tekrar deneyin").
 - [ ] Mock örneklerini `test_person1_api/` şemasıyla güncelle (`anchors`, `measurement_lines`, 12 araç, `measurements`).
@@ -544,3 +557,12 @@ Kullanıcı düzenlemelerini şu JSON olarak indirir:
 - [ ] `stage` gösterimi: altı aşama kimliği için Türkçe etiketler.
 - [ ] Yükleme anından model görünene kadar geçen süre ekranda gösterilir (F18, hız bonusu kanıtı).
 - [ ] Mock örnekleri (`npm run gen:sample`) v0.2 şemasıyla yeniden üret: `schema_version: "0.2"`, yeni araçlar, `stage_seconds` anahtarları.
+
+### v0.3.1 ile gelenler
+
+- [x] Video yükleme kartı (`VideoCard.tsx`), fotoğraf kartlarında poz çizimi (`PoseGlyph.tsx`).
+- [x] Adım göstergesi, 6 aşamalı ilerleme çizgisi, geçen süre sayacı.
+- [x] Model ekranı: araç çubuğu, ikonlu kamera görünümleri, gruplu araç paneli, "Öncesi" (basılı tut) karşılaştırması, GLB indirme.
+- [x] Mock backend (`tools/mock-backend`), Vite `/api` proxy'si.
+- [ ] Yan yana ve perde (curtain) karşılaştırma, `changes JSON` dışa aktarma, tek sayfalık rapor, fark haritası.
+

@@ -1,6 +1,6 @@
 # Backend API: how to run
 
-The full contract is in `../spec.md` (v0.3). This page covers the practical steps.
+The full contract is in `../docs/spec.md`. This page covers the practical steps.
 
 ## 1. Start the server (about 4.5 min before it is ready)
 

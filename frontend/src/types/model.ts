@@ -1,4 +1,4 @@
-// regions.json şeması v0.2 (bkz. spec.md §5)
+// regions.json şeması v0.2 (bkz. docs/spec.md §5)
 export type Vec3 = [number, number, number];
 export type Operation = "translate" | "rotate" | "widen" | "displace";
 export type CameraPresetId = "front" | "right_45" | "left_45" | "right_profile" | "left_profile" | "bottom";
