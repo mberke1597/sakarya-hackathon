@@ -43,6 +43,22 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => () => poll.current?.stop(), []);
 
+  // Geliştirme/sunum: /reconstruction?job=<id> ile sunucudaki tamamlanmış bir işi yeniden aç (sayfa yenilense de).
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("job");
+    if (!id) return;
+    let off = false;
+    fetch(resolveUrl(`/jobs/${id}`)).then((r) => r.json()).then((job) => {
+      if (off || job.status !== "completed" || !job.files) return;
+      setState({
+        ...initial, status: "loading-model", jobId: id, jobStatus: job.status, warnings: job.warnings ?? [],
+        modelUrl: resolveUrl(job.files.model), regionsUrl: resolveUrl(job.files.regions),
+        metaUrl: job.files.meta ? resolveUrl(job.files.meta) : undefined,
+      });
+    }).catch(() => {});
+    return () => { off = true; };
+  }, []);
+
   const submit = useCallback(async () => {
     if (busy.current) return; // tekrarlı gönderimi engelle
     busy.current = true;

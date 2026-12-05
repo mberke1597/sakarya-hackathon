@@ -30,7 +30,12 @@ export function ModelViewer({ url }: { url: string }) {
   const NO_VALUES = useRef({}).current;
 
   const go = (preset: CameraPresetId, focus?: Vec3) => setRequest((r) => ({ preset, focus, nonce: (r?.nonce ?? 0) + 1 }));
-  const select = (t: NoseToolRegion) => { setActiveId(t.id); if (t.camera_preset) go(t.camera_preset, t.anchor); };
+  // Araca basıldığı anda (sürükleme başlamadan) kamera referans görünüme gider; aynı araçta tekrar tetiklenmez.
+  const select = (t: NoseToolRegion) => {
+    if (t.id === activeId) return;
+    setActiveId(t.id);
+    if (t.camera_preset) go(t.camera_preset, t.anchor);
+  };
   const doExport = async () => {
     if (!exportRef.current) return;
     const buf = await exportRef.current();

@@ -48,7 +48,7 @@ function ToolList(p: Props & { tools: NoseToolRegion[] }) {
           const active = t.id === p.activeId;
           const step = stepFor(t.unit);
           return (
-            <li key={t.id} onClick={() => p.onSelect(t)}
+            <li key={t.id} onPointerDown={() => p.onSelect(t)} onFocusCapture={() => p.onSelect(t)}
               className={`cursor-pointer rounded-md border p-3 ${active ? "border-sky-500 bg-sky-500/10" : "border-slate-800 bg-slate-900/60"}`}>
               <div className="mb-1 flex items-baseline justify-between text-sm">
                 <span>{t.label}</span>

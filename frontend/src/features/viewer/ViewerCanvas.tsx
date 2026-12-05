@@ -33,7 +33,15 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef }: HeadProps)
       if (m.name === "head") found = m;
     });
     const m = found ?? first;
-    if (m) m.geometry = m.geometry.clone(); // orijinal GLB geometrisine dokunma
+    if (m) {
+      m.geometry = m.geometry.clone(); // orijinal GLB geometrisine dokunma
+      // Fotoğraf dokusu gerçek ışığı zaten içerir: mat cilt, metal yok, ton eşleme yok (sRGB doğrudan).
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats as THREE.MeshStandardMaterial[]) {
+        if (mat.map) { mat.map.colorSpace = THREE.SRGBColorSpace; mat.map.anisotropy = 8; mat.map.needsUpdate = true; }
+        mat.metalness = 0; mat.roughness = 1; mat.envMapIntensity = 0; mat.needsUpdate = true;
+      }
+    }
     return m;
   }, [scene]);
   const orig = useMemo(() => (mesh ? makeBase(mesh.geometry) : undefined), [mesh]);
@@ -63,6 +71,19 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef }: HeadProps)
   return <primitive object={scene} />;
 }
 
+/** Kameraya bağlı yumuşak yönlü ışık: hangi açıdan bakılırsa bakılsın yüz eşit aydınlanır, burun şekli gölgelenir. */
+function CameraLight() {
+  const camera = useThree((s) => s.camera);
+  const light = useRef<THREE.DirectionalLight>(null);
+  useFrame(() => {
+    if (!light.current) return;
+    light.current.position.copy(camera.position).add(new THREE.Vector3(0, 0.15, 0));
+    light.current.target.position.set(0, 0, 0);
+    light.current.target.updateMatrixWorld();
+  });
+  return <directionalLight ref={light} intensity={1.1} />;
+}
+
 function CameraRig({ bounds, axes, request }: { bounds?: Bounds; axes?: RegionsFile["axes"]; request?: CameraRequest }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as ElementRef<typeof OrbitControls> | null;
@@ -74,7 +95,7 @@ function CameraRig({ bounds, axes, request }: { bounds?: Bounds; axes?: RegionsF
     const preset = request?.preset ?? "front";
     // Araç seçildiyse burun bölgesine odaklan ve yaklaş; aksi halde tüm kafa.
     const target = request?.focus ? new THREE.Vector3().fromArray(request.focus) : bounds.center.clone();
-    const dist = bounds.radius * (request?.focus ? 1.6 : 3.2);
+    const dist = bounds.radius * (request?.focus ? 2.3 : 3.2);
     const to = target.clone().add(presetDirection(preset, axes).multiplyScalar(dist));
     if (first.current) { controls.target.copy(target); camera.position.copy(to); controls.update(); first.current = false; return; }
     anim.current = { from: camera.position.clone(), to, tFrom: controls.target.clone(), tTo: target, t: 0 };
@@ -107,13 +128,12 @@ interface Props extends Omit<HeadProps, "onLoaded"> {
 
 export function ViewerCanvas({ bounds, axes, request, ...head }: Props) {
   return (
-    <Canvas camera={{ position: [0, 0, 0.5], fov: 35, near: 0.01, far: 20 }} dpr={[1, 2]}>
+    <Canvas flat camera={{ position: [0, 0, 0.5], fov: 35, near: 0.01, far: 20 }} dpr={[1, 2]}>
       <color attach="background" args={["#0b1220"]} />
       {/* Yerel ışıklar: ağdan HDR indirmez (çevrimdışı çalışır) */}
-      <hemisphereLight args={["#ffffff", "#445066", 1.1]} />
-      <directionalLight position={[1, 1.5, 2]} intensity={2.2} />
-      <directionalLight position={[-2, 0.5, 1.5]} intensity={0.9} />
-      <directionalLight position={[0, 1, -2]} intensity={0.5} />
+      {/* Doku zaten aydınlatılmış: güçlü ortam ışığı + kamerayla dönen yumuşak ışık (şekil değişimi görünsün diye) */}
+      <ambientLight intensity={2.2} />
+      <CameraLight />
       <Suspense fallback={null}><Head {...head} /></Suspense>
       <OrbitControls makeDefault enableDamping />
       <CameraRig bounds={bounds} axes={axes} request={request} />
