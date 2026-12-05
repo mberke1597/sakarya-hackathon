@@ -1,9 +1,12 @@
-import { type ElementRef, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type ElementRef, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import type { CameraPresetId, NoseToolRegion, RegionsFile, Vec3 } from "@/types/model";
+import type { Anchor, CameraPresetId, MeasurementLine, NoseToolRegion, RegionsFile, Vec3 } from "@/types/model";
+import { computeMeasure, type MeasureItem } from "@/features/compare/measurements";
+import { MeasureOverlay } from "@/features/compare/MeasureOverlay";
+import { fillHeat } from "@/features/compare/heatmap";
 import { applyTools, makeBase, type DeformBase } from "@/features/nose-editor/deformation";
 import { presetDirection } from "./cameraMath";
 import { type CamSync, SyncCamera } from "./cameraSync";
@@ -23,9 +26,22 @@ interface HeadProps {
   onLoaded: (b: Bounds) => void;
   exportRef?: { current: ExportFn | null };
   onObject?: (o: HeadObject | null) => void;
+  /** Karşılaştırma: ölçüm çizgileri, ölçüm değerleri geri bildirimi, fark haritası */
+  anchors?: Record<string, Anchor>;
+  lines?: MeasurementLine[];
+  measure?: boolean;
+  measureTone?: "before" | "after";
+  /** Yalnızca bu görünüme ait çizgiler çizilir (örtüşmeyi önler). */
+  measureView?: string;
+  onMeasure?: (items: MeasureItem[]) => void;
+  heatmap?: boolean;
+  onHeat?: (h: { range: number; observed: number }) => void;
 }
 
-function Head({ url, tools, values, scaleToMm, onLoaded, exportRef, onObject }: HeadProps) {
+function Head({ url, tools, values, scaleToMm, onLoaded, exportRef, onObject, anchors, lines, measure, measureTone = "after", measureView, onMeasure, heatmap, onHeat }: HeadProps) {
+  const cb = useRef({ onMeasure, onHeat });
+  cb.current = { onMeasure, onHeat };
+  const [items, setItems] = useState<MeasureItem[]>([]);
   const gltf = useGLTF(url);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const mesh = useMemo(() => {
@@ -59,9 +75,36 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef, onObject }: 
     onLoaded({ center: s.center.clone(), radius: s.radius, vertexCount: mesh.geometry.getAttribute("position").count });
   }, [mesh]);
 
+  // Fark haritası: aynı konum/indeks dizilerini paylaşan, kendi renk özniteliği olan ayrı geometri (GLB'ye girmez).
+  const heat = useMemo(() => {
+    if (!mesh || !heatmap) return undefined;
+    const g = new THREE.BufferGeometry();
+    const pa = mesh.geometry.getAttribute("position");
+    g.setAttribute("position", pa);
+    g.setAttribute("normal", mesh.geometry.getAttribute("normal"));
+    g.setIndex(mesh.geometry.index);
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(pa.count * 3), 3));
+    return g;
+  }, [mesh, heatmap]);
+  const heatMat = useMemo(() => new THREE.MeshLambertMaterial({ vertexColors: true }), []);
+
   useLayoutEffect(() => {
-    if (mesh && orig) applyTools(orig, mesh.geometry, tools, values, scaleToMm);
-  }, [mesh, orig, tools, values, scaleToMm]);
+    if (!mesh || !orig) return;
+    applyTools(orig, mesh.geometry, tools, values, scaleToMm);
+    const pos = mesh.geometry.getAttribute("position").array as Float32Array;
+    if (anchors && lines && (measure || cb.current.onMeasure)) {
+      const m = computeMeasure(pos, anchors, lines, scaleToMm);
+      setItems(m);
+      cb.current.onMeasure?.(m);
+    }
+    if (heat) {
+      const h = fillHeat(orig.pos, pos, scaleToMm, heat.getAttribute("color").array as Float32Array);
+      heat.getAttribute("color").needsUpdate = true;
+      cb.current.onHeat?.(h);
+    }
+  }, [mesh, orig, tools, values, scaleToMm, anchors, lines, measure, heat]);
+
+  useEffect(() => { scene.visible = !heatmap; }, [scene, heatmap]);
 
   useEffect(() => {
     if (!exportRef) return;
@@ -83,7 +126,13 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef, onObject }: 
     mesh?.geometry.dispose();
     (Array.isArray(mesh?.material) ? mesh.material : mesh ? [mesh.material] : []).forEach((x) => x.dispose());
   }, [mesh]);
-  return <primitive object={scene} />;
+  return (
+    <>
+      <primitive object={scene} />
+      {heat && <mesh geometry={heat} material={heatMat} frustumCulled={false} />}
+      {measure && items.length > 0 && <MeasureOverlay items={measureView ? items.filter((i) => i.view === measureView) : items} tone={measureTone} />}
+    </>
+  );
 }
 
 /** Kameraya bağlı yumuşak yönlü ışık: hangi açıdan bakılırsa bakılsın yüz eşit aydınlanır, burun şekli gölgelenir. */
