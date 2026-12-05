@@ -65,7 +65,7 @@ export function UploadPage() {
       }
       return next;
     });
-    setBulkMsg(`${imgs.length} dosya sırayla boş alanlara yerleştirildi (ön, sağ 45°, sol 45°, sağ profil, sol profil, alttan). Yanlış yerdeyse "Değiştir" ile düzeltin.${errs.length ? " " + errs.join(" | ") : ""}`);
+    setBulkMsg(`${imgs.length} dosya sırayla boş alanlara yerleştirildi. Sıra yanlış olsa da sorun değil: açılar sunucuda otomatik algılanıp düzeltilir.${errs.length ? " " + errs.join(" | ") : ""}`);
   }, [setFiles]);
 
   // Sayfanın herhangi bir yerine bırakılan dosya tarayıcıda açılıp uygulamadan çıkarmasın.

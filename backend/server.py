@@ -278,7 +278,7 @@ def _process(job_id):
             print(f"[server] job {job_id} rejected in P1 (video): {err}", flush=True)
             return
     else:
-        res = V.validate({k: v for k, v in up.items() if k in FIELDS})
+        res = V.validate({k: v for k, v in up.items() if k in FIELDS or k == "bottom"})
         warnings += res["warnings"]
         if not res["ok"]:
             _set(job_id, status="failed", stage=None, error=res["error"], warnings=warnings)
@@ -286,11 +286,12 @@ def _process(job_id):
             return
         paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
     bottom_path = None                           # optional from-below photo: texture only, never in the fit
-    if "bottom" in up:
+    bottom_src = up.get("bottom") if input_mode == "video" else res.get("bottom_path")   # validate may re-pick it by angle
+    if bottom_src:
         try:
-            bw = V.check_bottom(up["bottom"])
+            bw = V.check_bottom(bottom_src)
             warnings += bw["warnings"]
-            bottom_path = up["bottom"] if bw["face_found"] else None
+            bottom_path = bottom_src if bw["face_found"] else None
         except Exception:
             traceback.print_exc()
             warnings.append("Alttan fotoğraf denetlenemedi; modelde kullanılmadı.")
