@@ -55,7 +55,7 @@ VID_EXT = {".mp4", ".mov", ".webm", ".m4v", ".avi", ".3gp"}
 FIELDS = ("front", "right_45", "left_45", "right_profile", "left_profile")
 REQUIRED = ("front", "right_45", "left_45")
 FIELD_TR = {"front": "Ön", "right_45": "Sağ çapraz", "left_45": "Sol çapraz",
-            "right_profile": "Sağ profil", "left_profile": "Sol profil", "video": "Video"}
+            "right_profile": "Sağ profil", "left_profile": "Sol profil", "video": "Video", "bottom": "Alttan"}
 FILES = {"model.glb": "model/gltf-binary", "regions.json": "application/json", "meta.json": "application/json"}
 CHUNK = 1 << 20
 
@@ -285,6 +285,15 @@ def _process(job_id):
             print(f"[server] job {job_id} rejected in P1: {res['error']}", flush=True)
             return
         paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
+    bottom_path = None                           # optional from-below photo: texture only, never in the fit
+    if "bottom" in up:
+        try:
+            bw = V.check_bottom(up["bottom"])
+            warnings += bw["warnings"]
+            bottom_path = up["bottom"] if bw["face_found"] else None
+        except Exception:
+            traceback.print_exc()
+            warnings.append("Alttan fotoğraf denetlenemedi; modelde kullanılmadı.")
     img_dir = inputs.prepare(paths, f"{d}/images")
     st["p1_validate"] = time.time() - t
     _set(job_id, warnings=list(warnings))
@@ -332,13 +341,21 @@ def _process(job_id):
 
     ex.bake_texture = _bake_and_stage
     try:
-        files = ex.export(r["tracking_dir"], r["preprocessed_dir"], out, meta_extra=meta_extra, view_names=view_names)
+        files = ex.export(r["tracking_dir"], r["preprocessed_dir"], out, meta_extra=meta_extra, view_names=view_names,
+                          bottom_path=bottom_path)
     finally:
         ex.bake_texture = orig_bake
     # final meta: processing_seconds = queue pickup -> files written
     with open(files["meta"]) as fh:
         meta = json.load(fh)
     meta["processing_seconds"] = round(time.time() - t_job, 2)
+    bv = meta.get("bottom_view")
+    if bv is not None:
+        if bv.get("used"):
+            meta["inputs_used"] = list(meta.get("inputs_used", [])) + ["bottom"]
+        else:
+            warnings.append("Alttan fotoğraf hizalanamadı; modelde kullanılmadı.")
+        meta["warnings"] = warnings
     with open(files["meta"], "w") as fh:
         json.dump(meta, fh, ensure_ascii=False, indent=1)
     base = f"/jobs/{job_id}"
@@ -482,11 +499,11 @@ def health():
 @app.post("/reconstruct")
 def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None), left_45: UploadFile = File(None),
                 right_profile: UploadFile = File(None), left_profile: UploadFile = File(None),
-                video: UploadFile = File(None)):
+                video: UploadFile = File(None), bottom: UploadFile = File(None)):
     given = {"front": front, "right_45": right_45, "left_45": left_45,
-             "right_profile": right_profile, "left_profile": left_profile, "video": video}
+             "right_profile": right_profile, "left_profile": left_profile, "video": video, "bottom": bottom}
     given = {k: f for k, f in given.items() if f is not None and getattr(f, "filename", None)}
-    photos_given = [k for k in given if k != "video"]
+    photos_given = [k for k in given if k not in ("video", "bottom")]
     video_only = "video" in given and not photos_given
     missing = [FIELD_TR[k] for k in REQUIRED if k not in given]
     if missing and not video_only:

@@ -4,6 +4,8 @@ export type InputMode = "photos" | "video" | "photos+video";
 
 export const REQUIRED: SlotKey[] = ["front", "right_45", "left_45"];
 export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile"];
+/** Yalnızca dokuya katkı veren, isteğe bağlı ek fotoğraf (fit'e girmez). */
+export const OPTIONAL_EXTRA: SlotKey[] = ["bottom"];
 
 export const MODES: { key: InputMode; title: string; desc: string }[] = [
   { key: "photos", title: "Sadece fotoğraf", desc: "3 zorunlu fotoğraf (ön, sol ve sağ çapraz); profiller isteğe bağlı." },
@@ -14,7 +16,7 @@ export const MODE_LABELS: Record<InputMode, string> = { photos: "Sadece fotoğra
 
 /** Seçilen modda gönderilecek alanlar. */
 export const modeSlots = (mode: InputMode): SlotKey[] =>
-  mode === "photos" ? [...REQUIRED, ...OPTIONAL] : mode === "video" ? ["video"] : [...REQUIRED, ...OPTIONAL, "video"];
+  mode === "photos" ? [...REQUIRED, ...OPTIONAL, ...OPTIONAL_EXTRA] : mode === "video" ? ["video"] : [...REQUIRED, ...OPTIONAL, ...OPTIONAL_EXTRA, "video"];
 export const requiredSlots = (mode: InputMode): SlotKey[] =>
   mode === "photos" ? REQUIRED : mode === "video" ? ["video"] : [...REQUIRED, "video"];
 
@@ -24,6 +26,7 @@ export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
   left_45: { title: "Sol oblik (−45°)", hint: "Yüzü sola yaklaşık 45° çevirin" },
   right_profile: { title: "Sağ profil (+90°)", hint: "İsteğe bağlı" },
   left_profile: { title: "Sol profil (−90°)", hint: "İsteğe bağlı" },
+  bottom: { title: "Alttan (burun altı)", hint: "İsteğe bağlı: telefonu çenenin altına tutup yukarı doğru çekin" },
   video: { title: "Baş çevirme videosu", hint: "6–10 sn, MP4/MOV" },
 };
 

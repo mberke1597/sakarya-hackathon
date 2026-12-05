@@ -15,7 +15,7 @@ import argparse, json, mimetypes, os, sys, time
 
 import requests
 
-FIELDS = ("front", "left_45", "right_45", "left_profile", "right_profile", "video")
+FIELDS = ("front", "left_45", "right_45", "left_profile", "right_profile", "video", "bottom")
 
 
 def main():
@@ -30,7 +30,7 @@ def main():
     a = ap.parse_args()
 
     missing = [f for f in ("front", "left_45", "right_45") if not getattr(a, f)]
-    if missing and not (a.video and not any(getattr(a, f) for f in FIELDS[:-1])):
+    if missing and not (a.video and not any(getattr(a, f) for f in FIELDS if f != "video")):
         ap.error("required: " + ", ".join("--" + m for m in missing))
     base = a.base.rstrip("/")
     out = a.out or os.path.abspath(a.dir).rstrip("/\\") + "_api"

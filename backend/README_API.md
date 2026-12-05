@@ -61,7 +61,7 @@ Video-only: `python client_test.py --dir <dir> --video clip.mp4` (no photos); fi
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | `ready`, `phase`, `busy`, `queued`, settings |
-| `POST` | `/reconstruct` | multipart. Three input modes (auto-detected): photos (`front`, `left_45`, `right_45` required; `left_profile`, `right_profile` optional), video only (just `video`; the server picks front / ±45 / up to 2 wide-angle frames from it), photos + video. 400 empty, 413 too big, 415 HEIC/unsupported, 422 missing. Video-only with too little head turn -> job fails with a Turkish message |
+| `POST` | `/reconstruct` | multipart. Three input modes (auto-detected): photos (`front`, `left_45`, `right_45` required; `left_profile`, `right_profile` optional; `bottom` = optional from-below photo, texture only, never in the fit, see `meta.json > bottom_view`, `inputs_used` may contain `"bottom"`), video only (just `video`; the server picks front / ±45 / up to 2 wide-angle frames from it), photos + video. 400 empty, 413 too big, 415 HEIC/unsupported, 422 missing. Video-only with too little head turn -> job fails with a Turkish message |
 | `GET` | `/jobs/{id}` | `status` queued / processing (+ `stage`) / completed (+ `files`) / failed (+ `error`); `warnings` |
 | `GET` | `/jobs/{id}/model.glb` \| `regions.json` \| `meta.json` | 404 until completed |
 | `GET` | `/jobs` | all jobs (debug) |

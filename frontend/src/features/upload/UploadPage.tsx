@@ -6,7 +6,7 @@ import { useHealth, type HealthState } from "@/services/useHealth";
 import { CheckIcon } from "@/components/ui/icons";
 import { PhotoSlot } from "./PhotoSlot";
 import { VideoCard } from "./VideoCard";
-import { MODES, OPTIONAL, REQUIRED, allRequiredPresent, modeSlots, requiredSlots, type InputMode } from "./uploadValidation";
+import { MODES, OPTIONAL, OPTIONAL_EXTRA, REQUIRED, allRequiredPresent, modeSlots, requiredSlots, type InputMode } from "./uploadValidation";
 
 const GUIDE = ["İyi ve eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
 const AUTO_START_SECONDS = 3;
@@ -70,6 +70,7 @@ export function UploadPage() {
   const sent = [
     showPhotos ? "3 fotoğraf" : "",
     showPhotos && profiles ? `${profiles} profil` : "",
+    showPhotos && files.bottom ? "alttan" : "",
     showVideo && files.video ? "video" : "",
   ].filter(Boolean);
   const reason = !ready
@@ -127,11 +128,11 @@ export function UploadPage() {
 
           <section aria-labelledby="opt">
             <div className="mb-3 flex items-baseline gap-3">
-              <h2 id="opt" className="text-base font-semibold">Profil fotoğrafları</h2>
-              <span className="text-sm text-dim">İsteğe bağlı, burun profilini netleştirir</span>
+              <h2 id="opt" className="text-base font-semibold">İsteğe bağlı fotoğraflar</h2>
+              <span className="text-sm text-dim">Profiller burun profilini, alttan fotoğraf burun altını netleştirir</span>
             </div>
             <div className="grid grid-cols-3 gap-5">
-              {OPTIONAL.map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
+              {[...OPTIONAL, ...OPTIONAL_EXTRA].map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
         </>

@@ -386,7 +386,7 @@ class Exporter:
         return out
 
     # ------------------------------------------------------------------ P6 export
-    def export(self, tracking_dir, pre_dir, out_dir, meta_extra=None, view_names=None):
+    def export(self, tracking_dir, pre_dir, out_dir, meta_extra=None, view_names=None, bottom_path=None):
         os.makedirs(out_dir, exist_ok=True)
         T = {}
         t = time.time()

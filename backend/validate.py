@@ -247,6 +247,31 @@ def validate(uploads):
             "ordered_names": ordered_names, "per_image": per, "seconds": round(time.time() - t0, 2)}
 
 
+BOTTOM_PITCH_SIGN = -1.0   # camera BELOW the face -> MediaPipe pitch believed negative (unverified: warnings only)
+BOTTOM_PITCH_RANGE = (15.0, 75.0)
+
+
+def check_bottom(path):
+    """Optional from-below photo (texture only). Never blocking: {"face_found", "pitch", "warnings"}."""
+    out = {"face_found": False, "pitch": None, "warnings": []}
+    try:
+        m = analyse(load_rgb(path))
+    except Exception:
+        out["warnings"].append("Alttan fotoğraf açılamadı ve kullanılmayacak.")
+        return out
+    out["face_found"] = bool(m.get("face_found"))
+    if not out["face_found"]:
+        out["warnings"].append("Alttan fotoğrafta yüz algılanamadı; çok dik açı olabilir. "
+                               "Telefonu biraz daha öne alıp (30–45°) tekrar çekin.")
+        return out
+    p = m.get("pitch")
+    out["pitch"] = p
+    if p is not None and not (BOTTOM_PITCH_RANGE[0] <= BOTTOM_PITCH_SIGN * p <= BOTTOM_PITCH_RANGE[1]):
+        out["warnings"].append("Alttan fotoğraf burun altını göstermiyor gibi görünüyor. "
+                               "Telefonu çenenin altına tutup yukarı doğru çekin.")
+    return out
+
+
 def _fail(msg, warnings, per, t0):
     return {"ok": False, "error": msg, "warnings": warnings, "ordered_paths": [], "ordered_names": [],
             "per_image": per, "seconds": round(time.time() - t0, 2)}

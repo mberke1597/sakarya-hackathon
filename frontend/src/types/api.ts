@@ -28,6 +28,7 @@ export const FIELD_NAMES = {
   left_45: "left_45",
   right_profile: "right_profile",
   left_profile: "left_profile",
+  bottom: "bottom",
   video: "video",
 } as const;
 export type SlotKey = keyof typeof FIELD_NAMES;
