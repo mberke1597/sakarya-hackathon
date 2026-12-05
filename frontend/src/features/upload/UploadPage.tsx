@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import type { SlotKey } from "@/types/api";
@@ -6,10 +6,9 @@ import { useHealth, type HealthState } from "@/services/useHealth";
 import { CheckIcon } from "@/components/ui/icons";
 import { PhotoSlot } from "./PhotoSlot";
 import { VideoCard } from "./VideoCard";
-import { MODES, OPTIONAL, OPTIONAL_EXTRA, REQUIRED, allRequiredPresent, modeSlots, requiredSlots, type InputMode } from "./uploadValidation";
+import { MODES, OPTIONAL, OPTIONAL_EXTRA, REQUIRED, allRequiredPresent, requiredSlots, type InputMode } from "./uploadValidation";
 
 const GUIDE = ["İyi ve eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
-const AUTO_START_SECONDS = 3;
 
 function healthView(h: HealthState): { tone: "ok" | "wait" | "bad"; text: string } {
   switch (h.kind) {
@@ -31,31 +30,12 @@ export function UploadPage() {
   const idle = status === "idle" || status === "error";
   const canSubmit = ready && idle && healthReady;
 
-  // Otomatik başlatma: gerekli girdiler tamamsa (ve sunucu hazırsa) geri sayım, sonra gönder.
-  // Dosya/mod değişirse geri sayım yeniden başlar; İptal bir sonraki değişikliğe kadar durdurur.
-  const sig = ready ? `${mode}|${modeSlots(mode).map((k) => { const f = files[k]; return f ? `${k}:${f.name}:${f.size}:${f.lastModified}` : ""; }).join("|")}` : "";
-  const [cancelledSig, setCancelledSig] = useState<string>();
-  const [left, setLeft] = useState<number>();
-  const submittedSig = useRef<string | undefined>(undefined);
+  // Model yalnızca "Modeli oluştur" tuşuna basılınca oluşturulur (otomatik başlatma yok).
   const start = useCallback(async () => {
-    submittedSig.current = sig;
-    setLeft(undefined);
+    if (!canSubmit) return;
     nav("/reconstruction");
     await submit();
-  }, [sig, nav, submit]);
-  const startRef = useRef(start);
-  startRef.current = start;
-  const armed = ready && idle && !!sig && sig !== cancelledSig && sig !== submittedSig.current;
-  useEffect(() => {
-    if (!armed || !healthReady) { setLeft(undefined); return; }
-    let n = AUTO_START_SECONDS;
-    setLeft(n);
-    const id = setInterval(() => {
-      n -= 1;
-      if (n <= 0) { clearInterval(id); void startRef.current(); } else setLeft(n);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [armed, healthReady, sig]);
+  }, [canSubmit, nav, submit]);
 
   const set = (k: SlotKey) => (f?: File) => {
     const next = { ...files };
@@ -75,7 +55,7 @@ export function UploadPage() {
   ].filter(Boolean);
   const reason = !ready
     ? `${missing} zorunlu dosya eksik`
-    : !healthReady ? (armed ? "Sunucu hazırlanıyor… hazır olunca model otomatik oluşturulacak" : hv.text)
+    : !healthReady ? hv.text
     : `Hazır: ${sent.join(", ")} gönderilecek`;
 
   return (
@@ -84,7 +64,7 @@ export function UploadPage() {
         <div>
           <h1 className="text-[24px] font-semibold leading-tight sm:text-[30px] tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
           <p className="mt-2 max-w-[58ch] text-[15px] leading-relaxed text-dim">
-            Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin. Model otomatik oluşturulur; ardından burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
+            Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin, ardından “Modeli oluştur”a basın. Sonra burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
           </p>
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-dim">
             {GUIDE.map((g) => <li key={g} className="flex items-center gap-1.5"><CheckIcon className="text-accent" width={14} height={14} />{g}</li>)}
@@ -150,15 +130,7 @@ export function UploadPage() {
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
-          {armed && healthReady && left !== undefined ? (
-            <p data-testid="auto-countdown" className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-accent sm:text-sm" aria-live="polite">
-              Model {left} sn içinde oluşturuluyor…
-              <button type="button" onClick={() => setCancelledSig(sig)} className="btn px-2 py-0.5 text-xs">İptal</button>
-            </p>
-          ) : (
-            <p data-testid={armed && !healthReady ? "auto-wait" : undefined}
-              className={`text-sm ${canSubmit ? "text-accent" : armed ? "text-warn" : "text-dim"}`} aria-live="polite">{reason}</p>
-          )}
+          <p className={`text-sm ${canSubmit ? "text-accent" : "text-dim"}`} aria-live="polite">{reason}</p>
           <button
             disabled={!canSubmit}
             onClick={() => void start()}
