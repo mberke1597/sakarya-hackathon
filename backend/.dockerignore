@@ -1,0 +1,23 @@
+# Never bake FLAME-derived data, personal data or outputs into the image
+assets/*.npz
+**/__pycache__
+*.pyc
+regions_debug/
+jobs/
+test_person*/
+*.glb
+*.ply
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.mp4
+*.mov
+*.tar
+*.zip
+*.pkl
+*.pth
+*.ckpt
+flame/
+weights/
+.git

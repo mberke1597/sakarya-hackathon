@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
+import { MODE_LABELS } from "@/features/upload/uploadValidation";
 import { useReconstruction } from "./ReconstructionContext";
 import { AlertIcon, CheckIcon } from "@/components/ui/icons";
 
 export const STAGE_LABELS: Record<string, string> = {
-  p1_validate: "Fotoğraflar kontrol ediliyor",
+  p1_validate: "Girdiler kontrol ediliyor (videodan kareler seçiliyor)",
   p2_preprocess: "Yüz hazırlanıyor",
   p3_fit: "3D kafa oturtuluyor",
   p4_nose: "Burun kişiye göre inceltiliyor",
@@ -23,7 +24,7 @@ const STAGE_IDS = Object.keys(STAGE_LABELS);
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export function JobProgress() {
-  const { status, jobStatus, jobId, stage, startedAt, warnings } = useReconstruction();
+  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode } = useReconstruction();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
@@ -72,6 +73,8 @@ export function JobProgress() {
           );
         })}
       </ol>
+
+      {inputMode && <p data-testid="input-mode" className="mt-5 text-xs text-dim">Girdi: {MODE_LABELS[inputMode]}</p>}
 
       {warnings.length > 0 && (
         <ul className="mt-7 space-y-1.5 rounded-[10px] border border-warn/30 bg-warn/8 p-3.5 text-sm text-warn">

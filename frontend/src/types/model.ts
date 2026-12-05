@@ -24,6 +24,7 @@ export interface NoseToolRegion {
 export interface RegionsFile {
   schema_version: string;
   units: string;
+  vertex_order?: string;
   axes: { up: string; forward: string; right: string; left?: string };
   tools: NoseToolRegion[];
 }

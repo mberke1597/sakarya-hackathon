@@ -150,13 +150,8 @@ def _select(cands, k, existing):
     return sorted(chosen, key=lambda c: c["yaw"])
 
 
-def extract_views(video_path, out_dir, k=4, existing_yaws=None):
-    """Pick <= k frames of `video_path` that fill yaw gaps not covered by `existing_yaws`; write JPEGs."""
-    t0 = time.time()
-    os.makedirs(out_dir, exist_ok=True)
-    frames, idx, info = _decode(video_path)
-    t_dec = time.time() - t0
-
+def _measure_all(frames, idx, info):
+    """Pose/sharpness of every sampled frame (with the rotation fallback). Returns candidate dicts."""
     cands = []
     for f, i in zip(frames, idx):
         m = _measure(f)
@@ -182,6 +177,17 @@ def extract_views(video_path, out_dir, k=4, existing_yaws=None):
                 if m is not None:
                     m["i"], m["frame"] = i, fr
                     cands.append(m)
+    return cands
+
+
+def extract_views(video_path, out_dir, k=4, existing_yaws=None):
+    """Pick <= k frames of `video_path` that fill yaw gaps not covered by `existing_yaws`; write JPEGs."""
+    t0 = time.time()
+    os.makedirs(out_dir, exist_ok=True)
+    frames, idx, info = _decode(video_path)
+    t_dec = time.time() - t0
+
+    cands = _measure_all(frames, idx, info)
     t_pose = time.time() - t0 - t_dec
 
     chosen = _select(cands, k, existing_yaws) if k > 0 else []
@@ -196,6 +202,130 @@ def extract_views(video_path, out_dir, k=4, existing_yaws=None):
                          for kk in ("i", "yaw", "pitch", "roll", "sharp", "score")} for c in chosen],
                 t_decode=round(t_dec, 2), t_pose=round(t_pose, 2))
     return {"paths": paths, "yaws": [c["yaw"] for c in chosen], "seconds": round(time.time() - t0, 2), "info": info}
+
+
+# ---------------------------------------------------------------------------------------------
+# Video-only mode: pick front, left_45, right_45 (+ up to 2 wide-angle frames) from the video alone
+# ---------------------------------------------------------------------------------------------
+FRONT_MAX_YAW = 12.0
+OBLIQUE_RANGE = (30.0, 62.0)   # MediaPipe reads ~38-50 deg on real 45 deg views and under-estimates large yaw
+EXTRA_MIN_YAW = 50.0
+EXTRA_TARGET_YAW = 65.0
+EYE_OPEN_MIN = 0.14            # eye aspect ratio (vertical / horizontal lid distance)
+
+VIDEO_TURN_MSG = ("Videoda başın yeterince dönmediği için ön ve çapraz görüntüler çıkarılamadı. "
+                  "Lütfen başınızı yavaşça önce bir yana, sonra diğer yana, profile kadar çevirerek videoyu tekrar çekin.")
+VIDEO_NOFACE_MSG = ("Videoda yüz bulunamadı. Yüzünüzün net göründüğü, iyi aydınlatılmış bir video yükleyin "
+                    "ve başınızı yavaşça iki yana çevirin.")
+
+
+def _eyes_open(frame_rgb):
+    """True when both eyes look open (landmark eye aspect ratio); True if it cannot be measured."""
+    try:
+        small = _resize_max(frame_rgb, DETECT_SIDE)
+        res = V._detect(small)
+        if not res.face_landmarks:
+            return True
+        lm = res.face_landmarks[0]
+
+        def ear(top, bot, a, b):
+            v = math.hypot(lm[top].x - lm[bot].x, lm[top].y - lm[bot].y)
+            h = math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y)
+            return v / max(h, 1e-6)
+        return min(ear(159, 145, 33, 133), ear(386, 374, 362, 263)) >= EYE_OPEN_MIN
+    except Exception:
+        return True
+
+
+def _prep_pool(cands):
+    pool = [c for c in cands if abs(c["pitch"]) < MAX_PITCH and abs(c["roll"]) < MAX_ROLL and abs(c["yaw"]) <= MAX_ABS_YAW]
+    if not pool:
+        pool = [c for c in cands if abs(c["pitch"]) < MAX_PITCH + 10 and abs(c["yaw"]) <= MAX_ABS_YAW]
+    if not pool:
+        return []
+    fw_med = float(np.median([c["face_w"] for c in pool]))
+    pool = [c for c in pool if c["face_w"] >= 0.6 * fw_med]
+    sh_med = float(np.median([c["sharp"] for c in pool]))
+    pool = [c for c in pool if c["sharp"] >= 0.5 * sh_med]
+    order = np.argsort([c["sharp"] for c in pool])
+    for r, j in enumerate(order):
+        pool[j]["sharp_rank"] = r / max(1, len(pool) - 1)
+    return pool
+
+
+def _best(pool, score, taken):
+    """Highest score among pool not in `taken`, preferring a candidate whose eyes are open."""
+    ranked = sorted((c for c in pool if not any(c is t for t in taken)), key=score, reverse=True)
+    for c in ranked[:6]:
+        if _eyes_open(c["frame"]):
+            return c
+    return ranked[0] if ranked else None
+
+
+def select_full_set(cands):
+    """Video-only picker -> dict(slots={name: cand}, extras=[cand, ...]) or None when front/45s are missing."""
+    pool = _prep_pool(cands)
+    pen = lambda c: 0.01 * abs(c["pitch"]) + 0.005 * abs(c["roll"])
+    taken = []
+    front = _best([c for c in pool if abs(c["yaw"]) <= FRONT_MAX_YAW],
+                  lambda c: 0.35 * c["sharp_rank"] - abs(c["yaw"]) / 12.0 * 0.3 - pen(c), taken)
+    if front is None:
+        return None
+    taken.append(front)
+    slots = {"front": front}
+    for name, sign in (("left_45", -1.0), ("right_45", 1.0)):
+        side = [c for c in pool if OBLIQUE_RANGE[0] <= sign * c["yaw"] <= OBLIQUE_RANGE[1]]
+        c = _best(side, lambda c: 0.35 * c["sharp_rank"] - abs(c["yaw"] - sign * 45.0) / 15.0 - pen(c), taken)
+        if c is None:
+            return None
+        taken.append(c)
+        slots[name] = c
+    extras = []
+    for sign in (-1.0, 1.0):
+        side = [c for c in pool if sign * c["yaw"] >= EXTRA_MIN_YAW
+                and min(abs(c["yaw"] - t["yaw"]) for t in taken) >= MIN_SEP]
+        c = _best(side, lambda c: min(abs(c["yaw"]), 80.0) / 80.0 + 0.35 * c["sharp_rank"] - pen(c), taken)
+        if c is not None:
+            extras.append(c)
+            taken.append(c)
+    while len(extras) < 2:     # no frame at a large angle: most useful remaining angle, >= 10 deg from the others
+        rest = [c for c in pool if min(abs(c["yaw"] - t["yaw"]) for t in taken) >= 10.0]
+        c = _best(rest, lambda c: min(min(abs(c["yaw"] - t["yaw"]) for t in taken), 35.0) / 35.0
+                  + 0.35 * c["sharp_rank"] - pen(c), taken)
+        if c is None:
+            break
+        extras.append(c)
+        taken.append(c)
+    return {"slots": slots, "extras": sorted(extras, key=lambda c: c["yaw"])}
+
+
+def extract_video_only(video_path, out_dir):
+    """Video-only mode. Returns dict(ok, error, views=[(name, yaw, path)] sorted by yaw, seconds, info).
+
+    names: video_left_45 / video_front / video_right_45 for the three required views, video_{yaw:+.0f}
+    for the extra wide-angle frames. Fails (ok False, Turkish message) if no usable front / +-45 views.
+    """
+    t0 = time.time()
+    os.makedirs(out_dir, exist_ok=True)
+    frames, idx, info = _decode(video_path)
+    cands = _measure_all(frames, idx, info)
+    if not cands:
+        return {"ok": False, "error": VIDEO_NOFACE_MSG, "views": [], "seconds": round(time.time() - t0, 2), "info": info}
+    yaws = [c["yaw"] for c in cands]
+    info.update(n_faces=len(cands), yaw_range=[round(min(yaws), 1), round(max(yaws), 1)])
+    sel = select_full_set(cands)
+    if sel is None:
+        return {"ok": False, "error": VIDEO_TURN_MSG, "views": [], "seconds": round(time.time() - t0, 2), "info": info}
+    picked = [(f"video_{n}", c) for n, c in sel["slots"].items()] + [(f"video_{c['yaw']:+.0f}", c) for c in sel["extras"]]
+    picked.sort(key=lambda nc: nc[1]["yaw"])
+    views = []
+    for n, (name, c) in enumerate(picked):
+        p = os.path.join(out_dir, f"video_{n:02d}.jpg")
+        cv2.imwrite(p, cv2.cvtColor(c["frame"], cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
+        views.append((name, round(c["yaw"], 1), p))
+    info["picked"] = [{"name": nm, "i": c["i"], "yaw": round(c["yaw"], 1), "pitch": round(c["pitch"], 1),
+                       "sharp": round(c["sharp"], 1)} for nm, c in picked]
+    return {"ok": True, "error": None, "views": views, "seconds": round(time.time() - t0, 2), "info": info}
 
 
 # ---------------------------------------------------------------------------------------------

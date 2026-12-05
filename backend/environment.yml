@@ -1,0 +1,31 @@
+# Conda layer of the backend env. setup_wsl.sh creates it with: conda env create -f environment.yml
+# Python packages (pip) come afterwards from requirements.txt; torch from the cu118 index.
+name: p3dmm
+channels:
+  - conda-forge
+  - nvidia/label/cuda-11.8.0
+dependencies:
+  - python=3.9
+  - pip
+  - gcc=11
+  - gxx=11
+  - cmake
+  - ninja
+  - make
+  - git
+  - unzip
+  - wget
+  - ffmpeg
+  # CUDA 11.8 toolkit pieces needed to build pytorch3d / nvdiffrast (nvcc inside the env)
+  - cuda-nvcc=11.8.*
+  - cuda-cccl=11.8.*
+  - cuda-cudart=11.8.*
+  - cuda-cudart-dev=11.8.*
+  - libcublas=11.11.*
+  - libcublas-dev=11.11.*
+  - libcurand=10.3.*
+  - libcurand-dev=10.3.*
+  - libcusolver=11.4.*
+  - libcusolver-dev=11.4.*
+  - libcusparse=11.7.*
+  - libcusparse-dev=11.7.*

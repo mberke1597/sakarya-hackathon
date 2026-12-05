@@ -103,12 +103,23 @@ Frontend burun araçlarını `regions.json` içindeki falloff ağırlıklarıyla
 
 | Alan | Tip | Zorunlu | Açıklama |
 |---|---|---|---|
-| `front` | image | Evet | Ön görünüm |
-| `right_45` | image | Evet | Sağ çapraz (+45°) |
-| `left_45` | image | Evet | Sol çapraz (−45°) |
+| `front` | image | Fotoğraf modlarında evet | Ön görünüm |
+| `right_45` | image | Fotoğraf modlarında evet | Sağ çapraz (+45°) |
+| `left_45` | image | Fotoğraf modlarında evet | Sol çapraz (−45°) |
 | `right_profile` | image | Hayır | Sağ profil (+90°) |
 | `left_profile` | image | Hayır | Sol profil (−90°) |
-| `video` | video | Hayır | Kısa video (5–10 sn, baş soldan sağa döner). Kullanımı `VIDEO_MODE`'a bağlıdır (aşağıda) |
+| `video` | video | Video modlarında evet | Baş çevirme videosu (6–10 sn: önce ön, yavaşça bir yana profile kadar, sonra diğer yana). Fotoğraflarla birlikte kullanımı `VIDEO_MODE`'a bağlıdır (aşağıda) |
+
+**Girdi modları (gönderilen alanlardan otomatik anlaşılır, `meta.json > input_mode`):**
+
+| Mod | Gönderilen alanlar | Zorunlu |
+|---|---|---|
+| `photos` (Sadece fotoğraf) | fotoğraflar | `front`, `left_45`, `right_45` (profiller isteğe bağlı) |
+| `video` (Sadece video) | yalnızca `video` | `video` (fotoğraf yok) |
+| `photos+video` (Fotoğraf + video) | fotoğraflar + `video` | `front`, `left_45`, `right_45`, `video` |
+
+**Sadece video modu:** sunucu videodan kendisi görüntü seçer: `front` (yaw ≈ 0°), `left_45` (≈ −45°), `right_45` (≈ +45°) ve her yanda en geniş açılı en çok 1 ek kare (hedef ±65–90°, en az ±50°; yoksa diğerlerinden ≥10° uzak en yararlı açı), yani fitting'e en çok 5 görüntü girer. Keskin, gözleri açık, başı az eğik kareler tercih edilir. Seçilen ön ve çapraz karelere fotoğraflardakiyle aynı yüz/kalite kontrolü uygulanır (uyarılarda "video karesi" denir). `VIDEO_MODE` bu modda kullanılmaz.
+Videodan ön ya da ±45° görüntüler çıkarılamazsa iş `failed` olur ve `error`: "Videoda başın yeterince dönmediği için ön ve çapraz görüntüler çıkarılamadı. Lütfen başınızı yavaşça önce bir yana, sonra diğer yana, profile kadar çevirerek videoyu tekrar çekin." Videoda yüz yoksa: "Videoda yüz bulunamadı. …".
 
 **Video ve fitting'e giren görüntüler (`VIDEO_MODE`, sunucu ayarı):** fitting'e **her zaman en fazla 5 görüntü** girer.
 
@@ -124,7 +135,7 @@ Frontend burun araçlarını `regions.json` içindeki falloff ağırlıklarıyla
 **Doğrulama:**
 - **Frontend (yalnızca ön kontrol):** görseller JPG/PNG/WebP ≤ 15 MB, video MP4/MOV/WebM ≤ 100 MB. **HEIC (iPhone) tarayıcıda JPEG'e çevrilmelidir** (bkz. §10).
 - **Backend, yükleme anında (iş oluşmadan):**
-  - Zorunlu alan eksik → `422`.
+  - Fotoğraf modlarında zorunlu alan eksik → `422` (yalnızca `video` gönderildiyse eksik fotoğraf sayılmaz; hiç dosya yoksa `422` "Dosya gönderilmedi.").
   - Boş dosya → `400`.
   - Fotoğraf > **25 MB** → `413`. Video > **100 MB** → `413`.
   - **HEIC/HEIF** (uzantı, içerik tipi ya da dosya içeriğinden anlaşılır) → `415` "… HEIC formatında. Lütfen JPG veya PNG olarak gönderin." Sunucu HEIC açamaz.
@@ -453,8 +464,9 @@ Gerçek çıktı (`test_person1_api/meta.json`):
 
   "Sonra" değerleri için frontend aynı ölçümü düzenlenmiş mesh'te `anchors[ad].vertex` noktalarıyla yeniden hesaplar (açılar Y-Z düzleminde). Python referansı: `model/regions.py > measurements()`.
 - **Girdiler:**
+  - `input_mode`: `"photos"` | `"video"` | `"photos+video"`.
   - `inputs_used`: fitting'de kullanılan **yüklemeler** (alan adları; video kullanıldıysa `"video"`). Ör. `["left_45", "front", "right_45", "video"]`.
-  - `fit_inputs`: fitting'e giren görüntüler, soldan sağa sırayla. Video kareleri `video_<yaw>` (ör. `"video_-67"`, `"video_+63"`).
+  - `fit_inputs`: fitting'e giren görüntüler, soldan sağa sırayla. Video kareleri `video_<yaw>` (ör. `"video_-67"`, `"video_+63"`); sadece video modunda `video_left_45`, `video_front`, `video_right_45` ve `video_<yaw>` ekleri (`inputs_used` = `["video"]`).
   - `video_mode`: `replace_profiles` veya `fill_missing`.
   - `not_in_fit` (opsiyonel): yüklenip fitting'e girmeyen fotoğraflar (ör. video kareleri profillerin yerini aldıysa).
 - **Bilgi alanları:** `n_vertices_glb`, `n_vertices_flame`, `texture_coverage` (UV haritasının fotoğraflarla kaplanan oranı), `n_views` (fitting'e giren görüntü sayısı).

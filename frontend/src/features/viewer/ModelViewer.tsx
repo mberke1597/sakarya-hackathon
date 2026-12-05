@@ -28,10 +28,25 @@ export function ModelViewer({ url }: { url: string }) {
   const [comparing, setComparing] = useState(false);
   const exportRef = useRef<ExportFn | null>(null);
   const loaded = !!bounds;
+  // regions.json bu GLB ile uyumlu mu? (köşe sırası "glb" olmalı, indeksler köşe sayısını aşmamalı)
+  const toolsProblem = (() => {
+    const r = ed.regions;
+    if (!r || !bounds) return undefined;
+    if (!r.tools.length) return "Burun araçları sunucudan boş geldi (regions.json içinde araç yok). Yeni bir model oluşturmayı deneyin.";
+    if (r.vertex_order && r.vertex_order !== "glb") return `regions.json köşe sırası "${r.vertex_order}"; GLB ile eşleşmiyor, düzenleme kapalı.`;
+    const max = Math.max(...r.tools.map((t) => t.vertices.reduce((m, v) => (v > m ? v : m), -1)));
+    if (max >= bounds.vertexCount) return `regions.json köşe indeksleri (${max}) modelin köşe sayısını (${bounds.vertexCount}) aşıyor; düzenleme kapalı.`;
+    return undefined;
+  })();
   const NO_VALUES = useRef({}).current;
 
   const go = (preset: CameraPresetId, focus?: Vec3) => setRequest((r) => ({ preset, focus, nonce: (r?.nonce ?? 0) + 1 }));
-  const select = (t: NoseToolRegion) => { setActiveId(t.id); if (t.camera_preset) go(t.camera_preset, t.anchor); };
+  // Araca basıldığı anda (sürükleme başlamadan) kamera referans görünüme gider; aynı araçta tekrar tetiklenmez.
+  const select = (t: NoseToolRegion) => {
+    if (t.id === activeId) return;
+    setActiveId(t.id);
+    if (t.camera_preset) go(t.camera_preset, t.anchor);
+  };
   const doExport = async () => {
     if (!exportRef.current) return;
     const buf = await exportRef.current();
@@ -93,9 +108,10 @@ export function ModelViewer({ url }: { url: string }) {
       <aside className="card h-[calc(100vh-8.5rem)] min-h-[500px] space-y-7 overflow-y-auto p-4">
         <CameraPresets active={request?.preset} onPick={go} />
         <hr className="border-line" />
-        {ed.error && <p role="alert" className="text-sm text-danger">{ed.error}</p>}
+        {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-danger/40 p-3 text-sm text-danger">Burun araçları yüklenemedi: {ed.error}</p>}
         {!ed.regions && !ed.error && <p className="text-sm text-dim">Burun araçları yükleniyor…</p>}
-        {ed.regions && (
+        {toolsProblem && <p role="alert" data-testid="tools-problem" className="rounded-md border border-danger/40 p-3 text-sm text-danger">{toolsProblem}</p>}
+        {ed.regions && ed.regions.tools.length > 0 && !toolsProblem && (
           <NoseEditorPanel tools={ed.regions.tools} values={ed.values} activeId={activeId} canUndo={ed.canUndo}
             onSelect={select} onChange={ed.setValue} onCheckpoint={ed.checkpoint}
             onResetTool={ed.resetTool} onUndo={ed.undo} onResetAll={ed.resetAll} />

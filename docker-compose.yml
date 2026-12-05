@@ -1,0 +1,62 @@
+# Nose Studio: backend (GPU, FastAPI + Pixel3DMM) + frontend (nginx, React build). See DOCKER.md.
+#   docker compose up --build                       start everything (first start downloads 3.7 GB of weights)
+#   docker compose run --rm backend fetch-flame     download FLAME with your own login into ./flame
+#   docker compose run --rm backend check           show what is present / missing
+name: nose-studio
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        # your GPU's compute capability only (e.g. "8.6") makes the build faster
+        TORCH_CUDA_ARCH_LIST: ${TORCH_CUDA_ARCH_LIST:-7.5;8.0;8.6;8.9}
+        MAX_JOBS: ${MAX_JOBS:-4}
+    image: nose-studio-backend:latest
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      WARM_LAYOUTS: ${WARM_LAYOUTS:-5}
+      MAX_FIT_VIEWS: ${MAX_FIT_VIEWS:-5}
+      VIDEO_MODE: ${VIDEO_MODE:-replace_profiles}
+      JOB_TIMEOUT_S: ${JOB_TIMEOUT_S:-480}
+    volumes:
+      - ./flame:/flame                  # YOUR FLAME files or zips (git-ignored, never in the image)
+      - p3dmm_weights:/weights          # uv.ckpt, normals.ckpt, PIPNet epoch59.pth (downloaded once)
+      - p3dmm_data:/data                # jobs (uploads + outputs), preprocessing / tracking scratch
+      - p3dmm_cache:/root/.cache        # torch hub / HF models, nvdiffrast + torch.compile caches
+    shm_size: "2gb"
+    gpus: all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/health | grep -Eq '\"ready\": ?true'"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15m
+    restart: "no"                       # e.g. missing FLAME: print instructions and stop, no restart loop
+
+  frontend:
+    build:
+      context: ./frontend
+    image: nose-studio-frontend:latest
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  p3dmm_weights:
+    name: p3dmm_weights
+  p3dmm_data:
+    name: p3dmm_data
+  p3dmm_cache:
+    name: p3dmm_cache

@@ -39,8 +39,14 @@ CODE = env_paths.CODE_BASE.rstrip("/")
 sys.path.insert(0, f"{CODE}/scripts")
 sys.path.append(f"{CODE}/src/pixel3dmm/preprocessing/PIPNet/FaceBoxesV2/")
 
+# QUALITY=high (default) | fast. FIT_ITERS / FIT_GLOBAL_ITERS override the preset.
+QUALITY = os.environ.get("QUALITY", "high").strip().lower()
+_PRESET = {"fast": (300, 450), "high": (int(os.environ.get("HQ_ITERS", "1000")), int(os.environ.get("HQ_GLOBAL_ITERS", "3000")))}
+FIT_ITERS = int(os.environ.get("FIT_ITERS", _PRESET.get(QUALITY, _PRESET["high"])[0]))
+FIT_GLOBAL_ITERS = int(os.environ.get("FIT_GLOBAL_ITERS", _PRESET.get(QUALITY, _PRESET["high"])[1]))
+
 TRACK_OVERRIDES = dict(
-    iters=300, global_iters=450, include_neck=False, w_exp=0.1, use_mouth_lmk=False,
+    iters=FIT_ITERS, global_iters=FIT_GLOBAL_ITERS, include_neck=False, w_exp=0.1, use_mouth_lmk=False,
     w_shape=0.01, w_shape_general=0.001, normal_super=2000.0, sil_super=1000.0,
     use_flame2023=True, ignore_mica=True, is_discontinuous=True,
 )
@@ -197,6 +203,7 @@ class WarmPipeline:
         T = _Timer()
         t_all = time.time()
 
+        lb_json = images_dir + "_letterbox.json"           # written by inputs.prepare (original-photo mapping)
         with T("crop"):
             # run_cropping.main derives the job name from the folder name -> stage photos under <name>
             if os.path.basename(images_dir) != name:
@@ -205,6 +212,8 @@ class WarmPipeline:
                 shutil.copytree(images_dir, staged)
                 images_dir = staged
             self.run_cropping.main(images_dir)
+            if os.path.exists(lb_json):
+                shutil.copy(lb_json, f"{pre}/letterbox.json")
         with T("seg"):
             _bench = torch.backends.cudnn.benchmark
             torch.backends.cudnn.benchmark = False   # tracker sets it True globally; re-tunes per shape

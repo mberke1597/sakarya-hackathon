@@ -24,6 +24,10 @@ Optional environment variables (set them before `run_server.sh`, e.g. `WARM_LAYO
 | `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | `25` / `100` | Upload limits (413 above) |
 | `JOBS_DIR` | `~/nose_jobs` | Uploads and outputs (WSL disk) |
 
+## Quality preset (QUALITY env var)
+
+`QUALITY=high` (default): FLAME fit 1000 / 3000 iterations (per-view / global) plus nose refinement; about 3-3.5 min per job on a 6 GB laptop GPU. `QUALITY=fast`: 300 / 450 iterations, no nose refinement, about 1 min. Override with `FIT_ITERS`, `FIT_GLOBAL_ITERS`, `NOSE_REFINE=0|1`. The 5-view layout is warmed up at startup in both modes. `JOB_TIMEOUT_S` defaults to 540 s.
+
 ## 2. Wait for ready
 
 ```
@@ -49,14 +53,15 @@ It waits for `/health`, uploads, prints each stage with elapsed seconds, downloa
 Add `--video clip.mp4` to send a video, `--base http://<ip>:8000` for another machine.
 
 The server prints one line per job: `[server] job <id> done in 63.5s views=5 {stage seconds}`, plus
-`video frames yaw=[...] mode=...` when a video is used. `meta.json` has `fit_inputs`, `inputs_used`, `video_mode`.
+`video frames yaw=[...] mode=...` when a video is used. `meta.json` has `input_mode` (`photos`/`video`/`photos+video`), `fit_inputs`, `inputs_used`, `video_mode`.
+Video-only: `python client_test.py --dir <dir> --video clip.mp4` (no photos); fit_inputs are `video_left_45`, `video_front`, `video_right_45`, `video_<yaw>`.
 
 ## 4. Endpoints
 
 | Method | Path | Notes |
 |---|---|---|
 | `GET` | `/health` | `ready`, `phase`, `busy`, `queued`, settings |
-| `POST` | `/reconstruct` | multipart: `front`, `left_45`, `right_45` (required), `left_profile`, `right_profile`, `video`. 400 empty, 413 too big, 415 HEIC/unsupported, 422 missing |
+| `POST` | `/reconstruct` | multipart. Three input modes (auto-detected): photos (`front`, `left_45`, `right_45` required; `left_profile`, `right_profile` optional), video only (just `video`; the server picks front / ±45 / up to 2 wide-angle frames from it), photos + video. 400 empty, 413 too big, 415 HEIC/unsupported, 422 missing. Video-only with too little head turn -> job fails with a Turkish message |
 | `GET` | `/jobs/{id}` | `status` queued / processing (+ `stage`) / completed (+ `files`) / failed (+ `error`); `warnings` |
 | `GET` | `/jobs/{id}/model.glb` \| `regions.json` \| `meta.json` | 404 until completed |
 | `GET` | `/jobs` | all jobs (debug) |

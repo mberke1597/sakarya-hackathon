@@ -70,7 +70,7 @@ function ToolList(p: Props & { tools: NoseToolRegion[] }) {
         const style = { "--from": `${Math.min(pct(0), pct(v))}%`, "--to": `${Math.max(pct(0), pct(v))}%` } as CSSProperties;
         const nonZero = Math.abs(v) > 1e-9;
         return (
-          <li key={t.id} onClick={() => p.onSelect(t)}
+          <li key={t.id} onPointerDown={() => p.onSelect(t)} onFocusCapture={() => p.onSelect(t)}
             className={`cursor-pointer rounded-[11px] border px-3.5 pb-2.5 pt-3 transition-colors duration-150
               ${active ? "border-accent/60 bg-accent/[0.07]" : "border-line bg-ink/40 hover:border-line-strong"}`}>
             <div className="flex items-start justify-between gap-3">
@@ -92,7 +92,7 @@ function ToolList(p: Props & { tools: NoseToolRegion[] }) {
               aria-label={`${t.label}, ${unitLabel(t.unit)}`}
               onPointerDown={p.onCheckpoint}
               onKeyDown={(e) => { if (e.key.startsWith("Arrow")) p.onCheckpoint(); }}
-              onChange={(e) => p.onChange(t.id, parseFloat(e.target.value))} />
+              onChange={(e) => { p.onSelect(t); p.onChange(t.id, parseFloat(e.target.value)); }} />
             <div className="num relative h-4 text-[11px] text-faint" aria-hidden>
               <span className="absolute left-0">{String(min).replace("-", "−")}</span>
               {pct(0) > 8 && pct(0) < 92 && <span className="absolute -translate-x-1/2" style={{ left: `${pct(0)}%` }}>0</span>}

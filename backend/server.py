@@ -16,8 +16,9 @@ Environment (all optional):
     JOBS_DIR       job folder (uploads + outputs)              default ~/nose_jobs
     WARM_LAYOUTS   comma list of view counts to warm up        default "5"     ("" = no warm-up)
     VIDEO_MODE     replace_profiles | fill_missing             default replace_profiles (see _fit_inputs)
+    QUALITY        high (default: fit 1000/3000 iters + nose refinement, ~3-3.5 min/job) | fast (300/450, no nose refine, ~1 min)
     MAX_FIT_VIEWS  max images sent into the fit                default 5 (7 views: 76 s fit vs 46 s for 5)
-    JOB_TIMEOUT_S  a running job is failed after this          default 480 (8 min; competition gate 10 min)
+    JOB_TIMEOUT_S  a running job is failed after this          default 540 (9 min; competition gate 10 min)
     MAX_IMAGE_MB   per-photo upload limit                      default 25
     MAX_VIDEO_MB   video upload limit                          default 100
 """
@@ -33,6 +34,7 @@ from fastapi.responses import FileResponse
 
 VERSION = "0.3"
 JOBS_DIR = os.path.expanduser(os.environ.get("JOBS_DIR", "~/nose_jobs"))
+QUALITY = os.environ.get("QUALITY", "high").strip().lower()      # high (default) | fast, see README_API.md
 WARM_LAYOUTS = [int(x) for x in os.environ.get("WARM_LAYOUTS", "5").replace(" ", "").split(",") if x]
 VIDEO_MODE = os.environ.get("VIDEO_MODE", "replace_profiles").strip()
 if VIDEO_MODE not in ("replace_profiles", "fill_missing"):
@@ -43,7 +45,7 @@ VIDEO_MIN_SIDE_YAW = 50.0     # a frame must be turned at least this far to take
 VIDEO_MIN_GAP = 10.0          # top-up frames must be at least this far (deg) from every image already in the fit
 NOMINAL_YAW = {"left_profile": -90.0, "left_45": -45.0, "front": 0.0, "right_45": 45.0, "right_profile": 90.0}
 MAX_FIT_VIEWS = int(os.environ.get("MAX_FIT_VIEWS", "5"))
-JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "480"))
+JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "540"))
 MAX_IMAGE_MB = float(os.environ.get("MAX_IMAGE_MB", "25"))
 MAX_VIDEO_MB = float(os.environ.get("MAX_VIDEO_MB", "100"))
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -101,7 +103,7 @@ def _engine_init():
             name = f"_warmup{n}"
             wdir = inputs.warmup_set(os.path.expanduser(f"~/tmp/jobs/{name}"), n=n)
             _clear(name)
-            r = p.run(wdir, name)
+            r = p.run(wdir, name, iters=20, global_iters=20)      # warm-up: shapes matter, not iteration count
             ex.export(r["tracking_dir"], r["preprocessed_dir"], os.path.expanduser(f"~/tmp/jobs/{name}_out"))
             _clear(name)
         STATE["warmup_seconds"] = round(time.time() - t1, 1)
@@ -214,6 +216,46 @@ def _fit_inputs(job_id, res, up, d, warnings):
     return done(slots, used_video)
 
 
+def _input_mode(up):
+    has_photo = any(k in FIELDS for k in up)
+    if "video" in up:
+        return "photos+video" if has_photo else "video"
+    return "photos"
+
+
+def _video_only_inputs(job_id, up, d, warnings, V):
+    """Video-only: pick front / left_45 / right_45 (+ wide-angle extras) from the video, validate them.
+
+    Returns (error, paths, names, fit_info, view_names).
+    """
+    import video_frames
+    try:
+        vr = video_frames.extract_video_only(up["video"], f"{d}/video_frames")
+    except Exception:
+        traceback.print_exc()
+        return ("Video işlenemedi. Lütfen farklı bir video deneyin (MP4 veya MOV, orijinal dosya).", None, None, None, None)
+    print(f"[server] job {job_id}: video-only frames {[(n, y) for n, y, _ in vr['views']]} ({vr['seconds']}s) "
+          f"yaw_range={vr['info'].get('yaw_range')}", flush=True)
+    if not vr["ok"]:
+        return vr["error"], None, None, None, None
+    by_name = {n: p for n, _, p in vr["views"]}
+    res = V.validate({"front": by_name["video_front"], "left_45": by_name["video_left_45"],
+                      "right_45": by_name["video_right_45"]})
+    for w in res["warnings"]:
+        warnings.append(w.replace("fotoğrafında", "video karesinde").replace("fotoğrafı", "video karesi")
+                        .replace("fotoğraflar", "kareler"))
+    if not res["ok"]:
+        msg = res["error"].replace("fotoğrafında", "video karesinde").replace("fotoğrafı", "video karesi")
+        msg = msg.replace("bir fotoğraf yükleyin", "bir video yükleyin")
+        return (msg + " Videoyu iyi ışıkta, yüzünüz net görünecek şekilde tekrar çekin.", None, None, None, None)
+    views = vr["views"][:MAX_FIT_VIEWS]
+    names = [n for n, _, _ in views]
+    paths = [p for _, _, p in views]
+    view_names = [n[len("video_"):] if n in ("video_front", "video_left_45", "video_right_45") else "video"
+                  for n in names]
+    return None, paths, names, {"inputs_used": ["video"], "not_in_fit": []}, view_names
+
+
 def _process(job_id):
     job = JOBS[job_id]
     d = job["_dir"]
@@ -227,13 +269,22 @@ def _process(job_id):
     # P1 -------------------------------------------------------------------------------------
     _set(job_id, status="processing", stage="p1_validate")
     t = time.time()
-    res = V.validate({k: v for k, v in up.items() if k in FIELDS})
-    warnings += res["warnings"]
-    if not res["ok"]:
-        _set(job_id, status="failed", stage=None, error=res["error"], warnings=warnings)
-        print(f"[server] job {job_id} rejected in P1: {res['error']}", flush=True)
-        return
-    paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
+    input_mode = _input_mode(up)
+    view_names = None
+    if input_mode == "video":
+        err, paths, names, fit_info, view_names = _video_only_inputs(job_id, up, d, warnings, V)
+        if err:
+            _set(job_id, status="failed", stage=None, error=err, warnings=warnings)
+            print(f"[server] job {job_id} rejected in P1 (video): {err}", flush=True)
+            return
+    else:
+        res = V.validate({k: v for k, v in up.items() if k in FIELDS})
+        warnings += res["warnings"]
+        if not res["ok"]:
+            _set(job_id, status="failed", stage=None, error=res["error"], warnings=warnings)
+            print(f"[server] job {job_id} rejected in P1: {res['error']}", flush=True)
+            return
+        paths, names, fit_info = _fit_inputs(job_id, res, up, d, warnings)
     img_dir = inputs.prepare(paths, f"{d}/images")
     st["p1_validate"] = time.time() - t
     _set(job_id, warnings=list(warnings))
@@ -266,8 +317,9 @@ def _process(job_id):
     # P5 + P6 ---------------------------------------------------------------------------------
     _set(job_id, stage="p5_texture")
     out = f"{d}/out"
-    view_names = [n if not n.startswith("video") else "video" for n in names]
-    meta_extra = {"inputs_used": fit_info["inputs_used"], "fit_inputs": list(names), "video_mode": VIDEO_MODE,
+    if view_names is None:
+        view_names = [n if not n.startswith("video") else "video" for n in names]
+    meta_extra = {"input_mode": input_mode, "inputs_used": fit_info["inputs_used"], "fit_inputs": list(names), "video_mode": VIDEO_MODE,
                   "warnings": warnings, "stage_seconds": {k: round(v, 2) for k, v in st.items()}}
     if fit_info["not_in_fit"]:
         meta_extra["not_in_fit"] = fit_info["not_in_fit"]
@@ -434,9 +486,14 @@ def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None
     given = {"front": front, "right_45": right_45, "left_45": left_45,
              "right_profile": right_profile, "left_profile": left_profile, "video": video}
     given = {k: f for k, f in given.items() if f is not None and getattr(f, "filename", None)}
+    photos_given = [k for k in given if k != "video"]
+    video_only = "video" in given and not photos_given
     missing = [FIELD_TR[k] for k in REQUIRED if k not in given]
-    if missing:
-        raise HTTPException(422, "Eksik fotoğraf: " + ", ".join(missing) + ". Ön, sağ çapraz ve sol çapraz zorunludur.")
+    if missing and not video_only:
+        raise HTTPException(422, "Eksik fotoğraf: " + ", ".join(missing) + ". Ön, sağ çapraz ve sol çapraz zorunludur "
+                                 "(ya da yalnızca tek bir baş çevirme videosu gönderin).")
+    if not given:
+        raise HTTPException(422, "Dosya gönderilmedi.")
     job_id = uuid.uuid4().hex[:12]
     d = f"{JOBS_DIR}/{job_id}"
     os.makedirs(f"{d}/uploads")
@@ -445,7 +502,7 @@ def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None
         JOBS[job_id] = {"job_id": job_id, "status": "queued", "warnings": [], "created": time.time(),
                         "_dir": d, "_uploads": uploads}
     Q.put(job_id)
-    print(f"[server] job {job_id} queued: {sorted(uploads)}", flush=True)
+    print(f"[server] job {job_id} queued: {sorted(uploads)} mode={_input_mode(uploads)}", flush=True)
     return {"job_id": job_id, "status": "queued"}
 
 
