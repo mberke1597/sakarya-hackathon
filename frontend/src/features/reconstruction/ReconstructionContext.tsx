@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import type { SlotKey } from "@/types/api";
 import { submitReconstruction } from "@/services/reconstructionApi";
 import { resolveUrl } from "@/services/api";
@@ -29,7 +29,7 @@ const initial: State = { status: "idle", warnings: [] };
 
 interface Ctx extends State {
   files: Partial<Record<SlotKey, File>>;
-  setFiles: (f: Partial<Record<SlotKey, File>>) => void;
+  setFiles: Dispatch<SetStateAction<Partial<Record<SlotKey, File>>>>;
   mode: InputMode;
   setMode: (m: InputMode) => void;
   submit: () => Promise<void>;

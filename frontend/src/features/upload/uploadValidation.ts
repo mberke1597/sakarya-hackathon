@@ -41,7 +41,11 @@ export function validateFile(slot: SlotKey, f: File): string | null {
   const types = isVideo ? VIDEO_TYPES : IMAGE_TYPES;
   if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type))
     return "HEIC/HEIF desteklenmiyor. Fotoğrafı JPG veya PNG olarak kaydedip yükleyin.";
-  if (!types.includes(f.type))
+  // Bazı sistemlerde (ve sürükle-bırakta) file.type boş gelebilir: uzantıya bak.
+  const ext = (/\.([a-z0-9]+)$/i.exec(f.name)?.[1] ?? "").toLowerCase();
+  const extOk = (isVideo ? ["mp4", "mov", "webm"] : ["jpg", "jpeg", "png", "webp"]).includes(ext);
+  const typeOk = types.includes(f.type.toLowerCase()) || (!f.type && extOk);
+  if (!typeOk)
     return isVideo ? "Desteklenmeyen biçim. MP4, MOV veya WebM yükleyin." : "Desteklenmeyen biçim. JPG, PNG veya WebP yükleyin.";
   const max = (isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB) * 1024 * 1024;
   if (f.size > max) return `Dosya çok büyük (en fazla ${isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB} MB).`;
@@ -51,3 +55,6 @@ export function validateFile(slot: SlotKey, f: File): string | null {
 
 export const allRequiredPresent = (files: Partial<Record<SlotKey, File>>, mode: InputMode = "photos") =>
   requiredSlots(mode).every((k) => !!files[k]);
+
+/** Toplu seçim/bırakma: fotoğraflar bu sırayla boş alanlara dağıtılır. */
+export const BULK_ORDER: SlotKey[] = ["front", "right_45", "left_45", "right_profile", "left_profile", "bottom"];
