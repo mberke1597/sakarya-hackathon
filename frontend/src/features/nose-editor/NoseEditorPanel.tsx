@@ -58,7 +58,7 @@ function ToolList(p: Props & { tools: NoseToolRegion[] }) {
                 aria-label={t.label}
                 onPointerDown={p.onCheckpoint}
                 onKeyDown={(e) => { if (e.key.startsWith("Arrow")) p.onCheckpoint(); }}
-                onChange={(e) => p.onChange(t.id, parseFloat(e.target.value))} />
+                onChange={(e) => { p.onSelect(t); p.onChange(t.id, parseFloat(e.target.value)); }} />
               <div className="flex justify-between text-[10px] text-slate-500">
                 <span>{t.range[0]}</span>
                 <button className="text-slate-400 hover:text-slate-200" onClick={(e) => { e.stopPropagation(); p.onResetTool(t.id); }}>sıfırla</button>

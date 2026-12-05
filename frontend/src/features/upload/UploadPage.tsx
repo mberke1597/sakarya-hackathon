@@ -1,9 +1,10 @@
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import type { SlotKey } from "@/types/api";
 import { useHealth } from "@/services/useHealth";
 import { PhotoSlot } from "./PhotoSlot";
-import { MODES, OPTIONAL, REQUIRED, allRequiredPresent, requiredSlots, type InputMode } from "./uploadValidation";
+import { MODES, OPTIONAL, REQUIRED, allRequiredPresent, modeSlots, requiredSlots, type InputMode } from "./uploadValidation";
 
 const GUIDE = ["İyi, eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
 const VIDEO_TIPS = [
@@ -13,11 +14,42 @@ const VIDEO_TIPS = [
   "Telefondaki orijinal dosyayı gönderin; WhatsApp'tan gelen sıkıştırılmış kopya kaliteyi düşürür.",
 ];
 
+const AUTO_START_SECONDS = 3;
+
 export function UploadPage() {
   const { files, setFiles, submit, status, mode, setMode } = useReconstruction();
   const nav = useNavigate();
   const health = useHealth();
   const ready = allRequiredPresent(files, mode);
+  const healthReady = health.kind === "ready";
+  const canSubmit = ready && (status === "idle" || status === "error");
+
+  // Otomatik başlatma: gerekli girdiler tamamsa (ve sunucu hazırsa) geri sayım, sonra gönder.
+  // Dosya/mod değişirse geri sayım yeniden başlar; İptal bir sonraki değişikliğe kadar durdurur.
+  const sig = ready ? `${mode}|${modeSlots(mode).map((k) => { const f = files[k]; return f ? `${k}:${f.name}:${f.size}:${f.lastModified}` : ""; }).join("|")}` : "";
+  const [cancelledSig, setCancelledSig] = useState<string>();
+  const [left, setLeft] = useState<number>();
+  const submittedSig = useRef<string>();
+  const start = useCallback(async () => {
+    submittedSig.current = sig;
+    setLeft(undefined);
+    nav("/reconstruction");
+    await submit();
+  }, [sig, nav, submit]);
+  const startRef = useRef(start);
+  startRef.current = start;
+  const armed = canSubmit && !!sig && sig !== cancelledSig && sig !== submittedSig.current;
+  useEffect(() => {
+    if (!armed || !healthReady) { setLeft(undefined); return; }
+    let n = AUTO_START_SECONDS;
+    setLeft(n);
+    const id = setInterval(() => {
+      n -= 1;
+      if (n <= 0) { clearInterval(id); void startRef.current(); } else setLeft(n);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [armed, healthReady, sig]);
+
   const set = (k: SlotKey) => (f?: File) => {
     const next = { ...files };
     if (f) next[k] = f; else delete next[k];
@@ -91,9 +123,16 @@ export function UploadPage() {
 
       <div className="flex items-center justify-end gap-4 border-t border-slate-800 pt-5">
         {!ready && <span className="text-sm text-slate-400">{missing} zorunlu dosya eksik</span>}
+        {armed && !healthReady && <span data-testid="auto-wait" className="text-sm text-amber-300">Sunucu hazırlanıyor… hazır olunca model otomatik oluşturulacak.</span>}
+        {armed && healthReady && left !== undefined && (
+          <span data-testid="auto-countdown" className="flex items-center gap-2 text-sm text-sky-300">
+            Model {left} sn içinde oluşturuluyor…
+            <button type="button" onClick={() => setCancelledSig(sig)} className="rounded border border-slate-600 px-2 py-0.5 text-xs text-slate-200 hover:bg-slate-800">İptal</button>
+          </span>
+        )}
         <button
-          disabled={!ready || status === "uploading" || health.kind !== "ready"}
-          onClick={async () => { nav("/reconstruction"); await submit(); }}
+          disabled={!ready || status === "uploading" || !healthReady}
+          onClick={() => void start()}
           className="rounded-md bg-sky-500 px-5 py-2 text-sm font-medium text-slate-950 transition enabled:hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
         >
           Modeli oluştur
