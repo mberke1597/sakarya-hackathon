@@ -3,6 +3,7 @@ import { useReconstruction } from "@/features/reconstruction/ReconstructionConte
 import { NoseEditorPanel } from "@/features/nose-editor/NoseEditorPanel";
 import { useNoseEditor } from "@/features/nose-editor/useNoseEditor";
 import type { CameraPresetId, NoseToolRegion, Vec3 } from "@/types/model";
+import { DownloadIcon, EyeIcon, ResetIcon, UndoIcon } from "@/components/ui/icons";
 import { CameraPresets } from "./CameraPresets";
 import { ViewerCanvas, type Bounds, type CameraRequest, type ExportFn } from "./ViewerCanvas";
 
@@ -11,7 +12,7 @@ class Boundary extends Component<{ children: ReactNode }, { err?: string }> {
   static getDerivedStateFromError(e: Error) { return { err: e.message }; }
   render() {
     return this.state.err
-      ? <div role="alert" className="flex h-full items-center justify-center text-rose-400">Model yüklenemedi. Dosya erişilemiyor veya süresi dolmuş olabilir.</div>
+      ? <div role="alert" className="flex h-full items-center justify-center px-8 text-center text-danger">Model yüklenemedi. Dosya erişilemiyor veya süresi dolmuş olabilir. Yeni oturum başlatıp tekrar deneyin.</div>
       : this.props.children;
   }
 }
@@ -41,37 +42,59 @@ export function ModelViewer({ url }: { url: string }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
+  const holdBefore = (on: boolean) => () => setComparing(on);
+  const total = startedAt && readyAt ? ((readyAt - startedAt) / 1000).toFixed(1) : null;
+
   return (
-    <div className="grid grid-cols-[1fr_20rem] gap-4">
-      <div className="relative h-[calc(100vh-9rem)] min-h-[480px] overflow-hidden rounded-lg border border-slate-800">
+    <div className="grid grid-cols-[minmax(0,1fr)_22rem] gap-5">
+      <div className="relative h-[calc(100vh-8.5rem)] min-h-[500px] overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
         <Boundary>
           <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
             tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
             onLoaded={(b) => { setBounds(b); markReady(); }} />
         </Boundary>
-        {!loaded && <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-400">Model yükleniyor…</div>}
-        {startedAt && readyAt && (
-          <span className="absolute left-3 top-3 rounded bg-slate-900/80 px-2 py-1 text-xs text-slate-300">
-            Süre: {((readyAt - startedAt) / 1000).toFixed(1)} sn
-          </span>
-        )}
-        {loaded && (
-          <div className="absolute bottom-8 right-3 flex gap-2">
-            <button
-              onPointerDown={() => setComparing(true)} onPointerUp={() => setComparing(false)} onPointerLeave={() => setComparing(false)}
-              className="rounded-md bg-slate-900/80 px-3 py-1.5 text-xs hover:bg-slate-800">Öncesi (basılı tut)</button>
-            <button onClick={doExport} className="rounded-md bg-slate-900/80 px-3 py-1.5 text-xs hover:bg-slate-800">GLB indir</button>
+        {/* sahne: hafif vinyet ve zemin ışığı (yalnızca görsel katman) */}
+        <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(120% 90% at 50% 38%, transparent 55%, rgb(5 10 11 / 0.55) 100%)" }} />
+        {!loaded && (
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-dim">
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent" />
+            Model yükleniyor
           </div>
         )}
-        {comparing && <span className="absolute left-3 bottom-8 rounded bg-amber-500/20 px-2 py-1 text-xs text-amber-300">Orijinal model</span>}
-        <button onClick={reset} className="absolute right-3 top-3 rounded-md bg-slate-900/80 px-3 py-1.5 text-xs hover:bg-slate-800">Yeni oturum</button>
-        <p className="pointer-events-none absolute bottom-2 left-3 text-xs text-slate-500">Döndür: sol tık · Yakınlaştır: tekerlek · Kaydır: sağ tık</p>
+
+        {total && (
+          <span className="glass num absolute left-3 top-3 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
+            Hazır olma süresi <span className="font-semibold text-fg">{total} sn</span>
+          </span>
+        )}
+
+        {loaded && (
+          <div className="glass absolute right-3 top-3 flex items-center gap-0.5 p-1" role="toolbar" aria-label="Düzenleme araçları">
+            <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
+            <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
+            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+            <button
+              className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
+              aria-pressed={comparing}
+              onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
+              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
+              onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
+              title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
+            <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
+            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+            <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
+          </div>
+        )}
+
+        {comparing && <span className="glass absolute bottom-10 left-1/2 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn">Orijinal model gösteriliyor</span>}
+        <p className="glass pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık.</p>
       </div>
 
-      <aside className="h-[calc(100vh-9rem)] min-h-[480px] space-y-6 overflow-y-auto pr-1">
+      <aside className="card h-[calc(100vh-8.5rem)] min-h-[500px] space-y-7 overflow-y-auto p-4">
         <CameraPresets active={request?.preset} onPick={go} />
-        {ed.error && <p role="alert" className="text-sm text-rose-400">{ed.error}</p>}
-        {!ed.regions && !ed.error && <p className="text-sm text-slate-500">Burun araçları yükleniyor…</p>}
+        <hr className="border-line" />
+        {ed.error && <p role="alert" className="text-sm text-danger">{ed.error}</p>}
+        {!ed.regions && !ed.error && <p className="text-sm text-dim">Burun araçları yükleniyor…</p>}
         {ed.regions && (
           <NoseEditorPanel tools={ed.regions.tools} values={ed.values} activeId={activeId} canUndo={ed.canUndo}
             onSelect={select} onChange={ed.setValue} onCheckpoint={ed.checkpoint}

@@ -1,7 +1,7 @@
 import type { SlotKey } from "@/types/api";
 
 export const REQUIRED: SlotKey[] = ["front", "right_45", "left_45"];
-export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile", "video"];
+export const OPTIONAL: SlotKey[] = ["right_profile", "left_profile", "video"]; // sunum: profiller PhotoSlot, video VideoCard
 
 export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
   front: { title: "Ön (Front)", hint: "Kameraya doğrudan bakın" },
