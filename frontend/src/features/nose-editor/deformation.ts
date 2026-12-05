@@ -1,77 +1,54 @@
 import * as THREE from "three";
 import type { NoseToolRegion } from "@/types/model";
+import { applyAll } from "./deformCore";
+
+/** Yüklemede bir kez: orijinal konum/normal ve deforme edilmemiş mesh'in hesaplanmış normalleri. */
+export interface DeformBase { pos: Float32Array; normal: Float32Array | null; baseNormal: Float32Array }
+
+export function makeBase(geometry: THREE.BufferGeometry): DeformBase {
+  const pos = (geometry.getAttribute("position").array as Float32Array).slice();
+  const n = geometry.getAttribute("normal");
+  const normal = n ? (n.array as Float32Array).slice() : null;
+  geometry.computeVertexNormals();
+  const baseNormal = (geometry.getAttribute("normal").array as Float32Array).slice();
+  if (normal) (geometry.getAttribute("normal").array as Float32Array).set(normal);
+  return { pos, normal, baseNormal };
+}
 
 /**
- * Referans: model/regions.py apply_tool(). Araçlar sırayla, önceki aracın sonucu üzerinde uygulanır.
- *  translate: p += direction * (value / scale_to_mm) * w          (direction normalize EDİLMEZ)
- *  widen:     p += sign((p - anchor)·axis) * axis * (value / 2 / scale_to_mm) * w   (np.sign: 0 -> 0)
- *  rotate:    p = anchor + R(rotation_axis, value * w) (p - anchor)
- *  displace:  p += offsets * (value / 100)                        (ağırlık uygulanmaz)
- * orig'den başlar, geometry'nin konum ve normallerini günceller. orig değiştirilmez.
+ * Konumları regions.py apply_tool() ile günceller. Normaller: orijinal GLB normali + (yeni − taban) hesaplanmış fark;
+ * böylece değer 0 iken görüntü orijinalle aynıdır (dikiş/ışık farkı yok).
  */
 export function applyTools(
-  orig: Float32Array,
+  base: DeformBase,
   geometry: THREE.BufferGeometry,
   tools: NoseToolRegion[],
   values: Record<string, number>,
   scaleToMm: number,
 ) {
-  const attr = geometry.getAttribute("position") as THREE.BufferAttribute;
-  const out = attr.array as Float32Array;
-  out.set(orig);
-  const q = new THREE.Quaternion();
-  const v = new THREE.Vector3();
-  const anchor = new THREE.Vector3();
-  const axis = new THREE.Vector3();
-  const dir = new THREE.Vector3();
-  const n = out.length / 3;
-
+  const pa = geometry.getAttribute("position") as THREE.BufferAttribute;
+  const out = pa.array as Float32Array;
+  const na = geometry.getAttribute("normal") as THREE.BufferAttribute;
+  const nout = na.array as Float32Array;
+  const clamped: Record<string, number> = {};
   for (const t of tools) {
-    const value = values[t.id] ?? 0;
-    if (value === 0) continue;
-    const idx = t.vertices, w = t.weights;
-    const ok = (i: number) => i >= 0 && i < n;
-
-    if (t.operation === "translate" && t.direction) {
-      dir.fromArray(t.direction);
-      const m = value / scaleToMm;
-      for (let k = 0; k < idx.length; k++) {
-        const i = idx[k]; if (!ok(i)) continue;
-        const o = i * 3, s = m * w[k];
-        out[o] += dir.x * s; out[o + 1] += dir.y * s; out[o + 2] += dir.z * s;
-      }
-    } else if (t.operation === "widen" && t.axis && t.anchor) {
-      axis.fromArray(t.axis);
-      anchor.fromArray(t.anchor);
-      const m = value / 2 / scaleToMm;
-      for (let k = 0; k < idx.length; k++) {
-        const i = idx[k]; if (!ok(i)) continue;
-        const o = i * 3;
-        const d = (out[o] - anchor.x) * axis.x + (out[o + 1] - anchor.y) * axis.y + (out[o + 2] - anchor.z) * axis.z;
-        const s = Math.sign(d) * m * w[k];
-        out[o] += axis.x * s; out[o + 1] += axis.y * s; out[o + 2] += axis.z * s;
-      }
-    } else if (t.operation === "rotate" && t.rotation_axis && t.anchor) {
-      axis.fromArray(t.rotation_axis).normalize();
-      anchor.fromArray(t.anchor);
-      const rad = THREE.MathUtils.degToRad(value);
-      for (let k = 0; k < idx.length; k++) {
-        const i = idx[k]; if (!ok(i)) continue;
-        const o = i * 3;
-        q.setFromAxisAngle(axis, rad * w[k]);
-        v.set(out[o], out[o + 1], out[o + 2]).sub(anchor).applyQuaternion(q).add(anchor);
-        out[o] = v.x; out[o + 1] = v.y; out[o + 2] = v.z;
-      }
-    } else if (t.operation === "displace" && t.offsets) {
-      const f = value / 100;
-      for (let k = 0; k < idx.length; k++) {
-        const i = idx[k]; if (!ok(i)) continue;
-        const o = i * 3, off = t.offsets[k];
-        out[o] += off[0] * f; out[o + 1] += off[1] * f; out[o + 2] += off[2] * f;
-      }
+    const v = values[t.id] ?? 0;
+    clamped[t.id] = Math.min(t.range[1], Math.max(t.range[0], v));
+  }
+  applyAll(base.pos, out, tools as never, clamped, scaleToMm);
+  pa.needsUpdate = true;
+  if (!tools.some((t) => clamped[t.id])) {
+    nout.set(base.normal ?? base.baseNormal);
+  } else {
+    geometry.computeVertexNormals(); // nout şimdi hesaplanmış normaller
+    const o = base.normal;
+    for (let i = 0; i < nout.length; i += 3) {
+      let x = nout[i] - base.baseNormal[i], y = nout[i + 1] - base.baseNormal[i + 1], z = nout[i + 2] - base.baseNormal[i + 2];
+      if (o) { x += o[i]; y += o[i + 1]; z += o[i + 2]; } else { x += base.baseNormal[i]; y += base.baseNormal[i + 1]; z += base.baseNormal[i + 2]; }
+      const l = Math.hypot(x, y, z) || 1;
+      nout[i] = x / l; nout[i + 1] = y / l; nout[i + 2] = z / l;
     }
   }
-  attr.needsUpdate = true;
-  geometry.computeVertexNormals();
+  na.needsUpdate = true;
   geometry.computeBoundingSphere();
 }

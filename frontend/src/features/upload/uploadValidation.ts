@@ -14,13 +14,15 @@ export const SLOT_LABELS: Record<SlotKey, { title: string; hint: string }> = {
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
-export const MAX_IMAGE_MB = 15;
+export const MAX_IMAGE_MB = 25;
 export const MAX_VIDEO_MB = 100;
 
 /** Hata mesajı döndürür; geçerliyse null. */
 export function validateFile(slot: SlotKey, f: File): string | null {
   const isVideo = slot === "video";
   const types = isVideo ? VIDEO_TYPES : IMAGE_TYPES;
+  if (/\.(heic|heif)$/i.test(f.name) || /hei[cf]/i.test(f.type))
+    return "HEIC/HEIF desteklenmiyor. Fotoğrafı JPG veya PNG olarak kaydedip yükleyin.";
   if (!types.includes(f.type))
     return isVideo ? "Desteklenmeyen biçim. MP4, MOV veya WebM yükleyin." : "Desteklenmeyen biçim. JPG, PNG veya WebP yükleyin.";
   const max = (isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB) * 1024 * 1024;

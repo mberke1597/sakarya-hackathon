@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import type { SlotKey } from "@/types/api";
+import { useHealth } from "@/services/useHealth";
 import { PhotoSlot } from "./PhotoSlot";
 import { OPTIONAL, REQUIRED, allRequiredPresent } from "./uploadValidation";
 
@@ -9,6 +10,7 @@ const GUIDE = ["İyi, eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı d
 export function UploadPage() {
   const { files, setFiles, submit, status } = useReconstruction();
   const nav = useNavigate();
+  const health = useHealth();
   const ready = allRequiredPresent(files);
   const set = (k: SlotKey) => (f?: File) => {
     const next = { ...files };
@@ -25,6 +27,13 @@ export function UploadPage() {
           {GUIDE.map((g) => <li key={g} className="rounded-full border border-slate-700 px-3 py-1">{g}</li>)}
         </ul>
       </section>
+
+      <p role="status" data-testid="health" className={`rounded-md border px-3 py-2 text-sm ${health.kind === "ready" ? "border-emerald-700/50 text-emerald-300" : health.kind === "checking" ? "border-slate-700 text-slate-400" : "border-amber-700/50 text-amber-300"}`}>
+        {health.kind === "ready" ? (health.busy ? "Sunucu hazır (şu an başka bir iş işleniyor; sıraya alınırsınız)." : "Sunucu hazır.")
+          : health.kind === "loading" ? "Model hazırlanıyor…"
+          : health.kind === "error" ? `Sunucu hatası: ${health.message}`
+          : health.kind === "offline" ? "Sunucuya ulaşılamıyor. Backend'in çalıştığından emin olun." : "Sunucu denetleniyor…"}
+      </p>
 
       <section>
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">Zorunlu fotoğraflar</h2>
@@ -43,7 +52,7 @@ export function UploadPage() {
       <div className="flex items-center justify-end gap-4 border-t border-slate-800 pt-5">
         {!ready && <span className="text-sm text-slate-400">{missing} zorunlu fotoğraf eksik</span>}
         <button
-          disabled={!ready || status === "uploading"}
+          disabled={!ready || status === "uploading" || health.kind !== "ready"}
           onClick={async () => { nav("/reconstruction"); await submit(); }}
           className="rounded-md bg-sky-500 px-5 py-2 text-sm font-medium text-slate-950 transition enabled:hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-40"
         >

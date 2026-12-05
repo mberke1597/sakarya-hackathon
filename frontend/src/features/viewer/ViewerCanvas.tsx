@@ -1,10 +1,10 @@
 import { type ElementRef, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, OrbitControls, useGLTF } from "@react-three/drei";
+import { OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import type { CameraPresetId, NoseToolRegion, RegionsFile, Vec3 } from "@/types/model";
-import { applyTools } from "@/features/nose-editor/deformation";
+import { applyTools, makeBase } from "@/features/nose-editor/deformation";
 import { presetDirection } from "./cameraMath";
 
 export interface Bounds { center: THREE.Vector3; radius: number }
@@ -36,7 +36,7 @@ function Head({ url, tools, values, scaleToMm, onLoaded, exportRef }: HeadProps)
     if (m) m.geometry = m.geometry.clone(); // orijinal GLB geometrisine dokunma
     return m;
   }, [scene]);
-  const orig = useMemo(() => (mesh ? (mesh.geometry.getAttribute("position").array as Float32Array).slice() : undefined), [mesh]);
+  const orig = useMemo(() => (mesh ? makeBase(mesh.geometry) : undefined), [mesh]);
 
   useLayoutEffect(() => {
     if (!mesh) return;
@@ -109,9 +109,11 @@ export function ViewerCanvas({ bounds, axes, request, ...head }: Props) {
   return (
     <Canvas camera={{ position: [0, 0, 0.5], fov: 35, near: 0.01, far: 20 }} dpr={[1, 2]}>
       <color attach="background" args={["#0b1220"]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[1, 1.5, 2]} intensity={2} />
-      <Environment preset="studio" />
+      {/* Yerel ışıklar: ağdan HDR indirmez (çevrimdışı çalışır) */}
+      <hemisphereLight args={["#ffffff", "#445066", 1.1]} />
+      <directionalLight position={[1, 1.5, 2]} intensity={2.2} />
+      <directionalLight position={[-2, 0.5, 1.5]} intensity={0.9} />
+      <directionalLight position={[0, 1, -2]} intensity={0.5} />
       <Suspense fallback={null}><Head {...head} /></Suspense>
       <OrbitControls makeDefault enableDamping />
       <CameraRig bounds={bounds} axes={axes} request={request} />
