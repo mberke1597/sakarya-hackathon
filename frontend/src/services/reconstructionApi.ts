@@ -1,7 +1,16 @@
-import { USE_MOCK } from "./api";
-import * as real from "./realReconstructionApi";
-import * as mock from "./mockReconstructionApi";
+import type { HealthResponse, JobResponse, ReconstructResponse, SlotKey } from "@/types/api";
+import { FIELD_NAMES } from "@/types/api";
+import { request } from "./api";
 
-const impl = USE_MOCK ? mock : real;
-export const submitReconstruction = impl.submitReconstruction;
-export const getJob = impl.getJob;
+export async function submitReconstruction(files: Partial<Record<SlotKey, File>>): Promise<ReconstructResponse> {
+  const form = new FormData();
+  (Object.keys(FIELD_NAMES) as SlotKey[]).forEach((k) => {
+    const f = files[k];
+    if (f) form.append(FIELD_NAMES[k], f);
+  });
+  // Content-Type elle ayarlanmaz: tarayıcı boundary'yi ekler.
+  return request<ReconstructResponse>("/reconstruct", { method: "POST", body: form });
+}
+
+export const getJob = (id: string) => request<JobResponse>(`/jobs/${encodeURIComponent(id)}`);
+export const getHealth = () => request<HealthResponse>("/health");

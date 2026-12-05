@@ -65,7 +65,7 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
             busy.current = false;
             setState((s) => ({ ...s, status: "error", jobStatus: job.status, error: job.error ?? "İşlem başarısız oldu.", warnings: job.warnings ?? [] }));
           } else {
-            setState((s) => ({ ...s, jobStatus: job.status, stage: job.stage }));
+            setState((s) => ({ ...s, jobStatus: job.status, stage: job.stage, warnings: job.warnings ?? s.warnings }));
           }
         },
         (e) => { busy.current = false; setState((s) => ({ ...s, status: "error", error: e.message })); },
