@@ -40,6 +40,9 @@ NOSE_REFINE = os.environ.get("NOSE_REFINE", "0" if os.environ.get("QUALITY", "hi
 EXPORT_EXPRESSION = os.environ.get("EXPORT_EXPRESSION", "1") == "1"   # see Exporter.head_mesh
 EYE_FADE_M = 0.006            # feather of the front-only eye region
 EYE_SIDE_SUPPRESS = 0.995     # how much the side views are suppressed inside the eye region
+BOTTOM_PRIOR = 2.0            # view prior of the optional from-below photo (texture only, under-nose region)
+BOTTOM_SUPPRESS = 0.8         # how much the other views are suppressed where the bottom photo is used
+BOTTOM_MIN_COS = 0.35         # grazing angles of the bottom photo are not used
 GOOD_LABELS = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17]
 
 
@@ -160,6 +163,30 @@ class Exporter:
                     print("[Exporter] original photo not used:", repr(ex_))
             yield v
 
+    def _down_weights(self, verts):
+        """Per FLAME vertex in [0,1]: smooth weight of the down-facing skin (columella, nostril sills, alar base,
+        under-chin), 0 on eyes. Region the bottom photo may colour."""
+        import scipy.sparse as sp
+        f = self.flame_faces
+        nv = int(f.max()) + 1
+        v = np.asarray(verts, np.float64)
+        ny = _vertex_normals(v, f)[:, 1]
+        x = np.clip((-ny - 0.15) / 0.35, 0, 1)
+        r = x * x * (3 - 2 * x)
+        if self.eye_region is not None:
+            r[self.eye_region] = 0
+        r[EYEBALL_START:] = 0
+        e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+        adj = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(nv, nv)).tocsr()
+        adj = ((adj + adj.T) > 0).astype(np.float64) + sp.eye(nv)
+        adj = sp.diags(1.0 / np.asarray(adj.sum(1)).ravel()) @ adj
+        for _ in range(3):
+            r = adj @ r
+        if self.eye_region is not None:
+            r[self.eye_region] = 0
+        r[EYEBALL_START:] = 0
+        return r.astype(np.float32)
+
     def _eye_weights(self, views):
         """Per FLAME vertex: 1 on the eyelid/eye regions and eyeballs, smoothstep fade to 0 within EYE_FADE_M."""
         nv = int(self.flame_faces.max()) + 1
@@ -200,7 +227,7 @@ class Exporter:
         return col
 
     def bake_texture(self, tracking_dir, pre_dir, size=TEX_SIZE, view_prior=None, ref_view=None, views=None,
-                     hairness=None):
+                     hairness=None, bottom_idx=None, canon=None):
         """Multi-view texture: per view colour + weight in UV space, per-view gain matched to the reference
         (front) view, multi-band (Laplacian pyramid) blend - fine detail from the single best view per texel,
         low frequencies mixed smoothly (no seams) - eyeballs from the reference view only (gaze differs per
@@ -221,6 +248,11 @@ class Exporter:
         eyereg = torch.from_numpy(self._eye_weights(views)).to(dev)[gm][:, None]
         t_vattr = dr.interpolate(torch.cat([eye_v, hv, eyereg], 1)[None].contiguous(), rast_uv, tri)[0][0]
         t_eye, t_hair, t_eyereg = t_vattr[..., 0] > 0.5, t_vattr[..., 1], t_vattr[..., 2].clamp(0, 1)
+        t_down = None
+        if bottom_idx is not None:                      # under-nose / under-chin region the bottom photo may colour
+            dw = self._down_weights(canon if canon is not None else views[bottom_idx]["verts"])
+            dv = torch.from_numpy(dw).to(dev)[gm][:, None]
+            t_down = dr.interpolate(dv[None].contiguous(), rast_uv, tri)[0][0][..., 0].clamp(0, 1)
         n = len(views)
         tl = {"load": time.time() - tb}
         if view_prior is None:
@@ -284,11 +316,20 @@ class Exporter:
                 # their eyelid/iris pixels land torn and dark on the shared eyelid geometry. Feathered so the
                 # side views still fill the outer corners the front view sees badly.
                 w = w * (~t_eye) * (1 - EYE_SIDE_SUPPRESS * t_eyereg)
+            if bottom_idx is not None and i == bottom_idx:
+                # no face parsing for this photo: restrict to the down-facing region, drop grazing angles
+                w = w * t_down * (cosang > BOTTOM_MIN_COS)
+                skin_t = torch.ones_like(visible)
             cols.append(col); wts.append(w); skin.append(skin_t & (w > 0))
             hairm.append(hair_t & (w > 0)); neckm.append(neck_t & (w > 0))
         torch.cuda.synchronize(); tl["project"] = time.time() - tb - tl["load"]
         C = torch.stack(cols)                                   # (n,3,H,W)
         Wt = torch.stack(wts)[:, None]                          # (n,1,H,W)
+        if bottom_idx is not None:                              # bottom photo wins where it is used
+            b_on = (Wt[bottom_idx] > 0).float()
+            for j in range(n):
+                if j != bottom_idx:
+                    Wt[j] = Wt[j] * (1 - BOTTOM_SUPPRESS * t_down[None] * b_on)
         # ---- person's skin / hair colour (fill for unseen texels) + drop dark neck pixels (lanyard, shadow)
         def _median(masks):
             px = torch.cat([C[j][:, masks[j]] for j in range(n)], 1)
@@ -419,11 +460,27 @@ class Exporter:
             except Exception as e:                  # never fail a job because of the refinement
                 print("[Exporter] nose refinement skipped:", repr(e))
                 nose = {"error": repr(e)}
+        bottom_idx, binfo = None, None
+        if bottom_path:                             # optional from-below photo: texture only, never fails the job
+            try:
+                import bottom_view
+                from validate import _detect
+                bv, binfo = bottom_view.make_view(views, bottom_path, self.glctx, self.flame_faces, _detect, ref)
+                if bv is not None:
+                    views.append(bv)
+                    bottom_idx = len(views) - 1
+                    prior = list(prior if prior else [1.0] * (len(views) - 1)) + [BOTTOM_PRIOR]
+            except Exception as e:
+                print("[Exporter] bottom photo skipped:", repr(e))
+                binfo = {"used": False, "reason": f"error: {e!r}"}
+            print("[Exporter] bottom view:", binfo, flush=True)
         T["p4_refine"] = time.time() - t
         t = time.time()
         hairness = self.hair._weights(canon) if self.hair is not None else None
         tex, coverage, n_views = self.bake_texture(tracking_dir, pre_dir, view_prior=prior, ref_view=ref, views=views,
-                                                   hairness=hairness)
+                                                   hairness=hairness, bottom_idx=bottom_idx, canon=canon)
+        if bottom_idx is not None:
+            n_views -= 1                          # n_views counts the fitted views only
         T["p5_texture"] = time.time() - t
 
         t = time.time()
@@ -464,6 +521,8 @@ class Exporter:
                 "texture": {"size": TEX_SIZE, **{k: v for k, v in self.last_bake_info.items()}},
                 "export_mesh": dict(self.last_mesh_info, source="front_expression") if self.last_mesh_info
                 else {"source": "canonical"}, "hair_volume": hair, "nose_refine": nose}
+        if binfo is not None:
+            meta["bottom_view"] = binfo
         if reg_meas is not None:
             meta["measurements"] = reg_meas
         meta.update(meta_extra or {})
