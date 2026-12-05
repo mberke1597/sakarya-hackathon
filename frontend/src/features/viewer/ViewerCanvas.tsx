@@ -2,12 +2,15 @@ import { type ElementRef, Suspense, useEffect, useLayoutEffect, useMemo, useRef 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import type { CameraPresetId, NoseToolRegion, RegionsFile } from "@/types/model";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import type { CameraPresetId, NoseToolRegion, RegionsFile, Vec3 } from "@/types/model";
 import { applyTools } from "@/features/nose-editor/deformation";
 import { presetDirection } from "./cameraMath";
 
 export interface Bounds { center: THREE.Vector3; radius: number }
-export interface CameraRequest { preset: CameraPresetId; nonce: number }
+export interface CameraRequest { preset: CameraPresetId; nonce: number; focus?: Vec3 }
+/** Düzenlenmiş modeli GLB olarak verir. */
+export type ExportFn = () => Promise<ArrayBuffer>;
 
 interface HeadProps {
   url: string;
@@ -15,9 +18,10 @@ interface HeadProps {
   values: Record<string, number>;
   scaleToMm: number;
   onLoaded: (b: Bounds) => void;
+  exportRef?: { current: ExportFn | null };
 }
 
-function Head({ url, tools, values, scaleToMm, onLoaded }: HeadProps) {
+function Head({ url, tools, values, scaleToMm, onLoaded, exportRef }: HeadProps) {
   const gltf = useGLTF(url);
   const scene = useMemo(() => gltf.scene.clone(true), [gltf]);
   const mesh = useMemo(() => {
@@ -45,6 +49,14 @@ function Head({ url, tools, values, scaleToMm, onLoaded }: HeadProps) {
     if (mesh && orig) applyTools(orig, mesh.geometry, tools, values, scaleToMm);
   }, [mesh, orig, tools, values, scaleToMm]);
 
+  useEffect(() => {
+    if (!exportRef) return;
+    exportRef.current = () =>
+      new Promise<ArrayBuffer>((res, rej) =>
+        new GLTFExporter().parse(scene, (r) => res(r as ArrayBuffer), rej, { binary: true }));
+    return () => { exportRef.current = null; };
+  }, [scene, exportRef]);
+
   // Yalnızca kendi klonladığımız geometriyi serbest bırak. Materyal/texture ve önbellek useGLTF'e aittir;
   // burada silmek StrictMode'da (effect iki kez çalışır) modelin kaybolup yeniden yüklenmesine yol açıyordu.
   useEffect(() => () => { mesh?.geometry.dispose(); }, [mesh]);
@@ -54,31 +66,32 @@ function Head({ url, tools, values, scaleToMm, onLoaded }: HeadProps) {
 function CameraRig({ bounds, axes, request }: { bounds?: Bounds; axes?: RegionsFile["axes"]; request?: CameraRequest }) {
   const camera = useThree((s) => s.camera);
   const controls = useThree((s) => s.controls) as unknown as ElementRef<typeof OrbitControls> | null;
-  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; t: number } | null>(null);
+  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t: number } | null>(null);
   const first = useRef(true);
 
   useEffect(() => {
     if (!bounds || !axes || !controls) return;
     const preset = request?.preset ?? "front";
-    const dist = bounds.radius * 3.2;
-    const to = bounds.center.clone().add(presetDirection(preset, axes).multiplyScalar(dist));
-    controls.target.copy(bounds.center);
-    if (first.current) { camera.position.copy(to); controls.update(); first.current = false; return; }
-    // kamerayı hedefe göre yay üzerinde yumuşakça taşı
-    anim.current = { from: camera.position.clone(), to, t: 0 };
+    // Araç seçildiyse burun bölgesine odaklan ve yaklaş; aksi halde tüm kafa.
+    const target = request?.focus ? new THREE.Vector3().fromArray(request.focus) : bounds.center.clone();
+    const dist = bounds.radius * (request?.focus ? 1.6 : 3.2);
+    const to = target.clone().add(presetDirection(preset, axes).multiplyScalar(dist));
+    if (first.current) { controls.target.copy(target); camera.position.copy(to); controls.update(); first.current = false; return; }
+    anim.current = { from: camera.position.clone(), to, tFrom: controls.target.clone(), tTo: target, t: 0 };
   }, [bounds, axes, request?.nonce, controls]);
 
   useFrame((_, dt) => {
     const a = anim.current;
-    if (!a || !bounds || !controls) return;
+    if (!a || !controls) return;
     a.t = Math.min(1, a.t + dt / 0.6);
     const e = a.t * a.t * (3 - 2 * a.t);
-    const from = a.from.clone().sub(bounds.center), to = a.to.clone().sub(bounds.center);
+    const tgt = a.tFrom.clone().lerp(a.tTo, e);
+    const from = a.from.clone().sub(a.tFrom), to = a.to.clone().sub(a.tTo);
     const len = THREE.MathUtils.lerp(from.length(), to.length(), e);
-    const dir = new THREE.Quaternion();
-    dir.setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
-    const part = new THREE.Quaternion().slerp(dir, e);
-    camera.position.copy(from.normalize().applyQuaternion(part).multiplyScalar(len).add(bounds.center));
+    const rot = new THREE.Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize());
+    const part = new THREE.Quaternion().slerp(rot, e);
+    controls.target.copy(tgt);
+    camera.position.copy(from.normalize().applyQuaternion(part).multiplyScalar(len).add(tgt));
     controls.update();
     if (a.t >= 1) anim.current = null;
   });

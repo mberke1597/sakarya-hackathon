@@ -1,4 +1,4 @@
-// ÖNERİLEN sözleşme (Phase 0) — backend ekibiyle kesinleştirilmeli.
+// Backend sözleşmesi: spec.md v0.3 / model/README_API.md
 export type JobStatus = "queued" | "processing" | "completed" | "failed";
 
 export interface ReconstructResponse {
@@ -31,3 +31,13 @@ export const FIELD_NAMES = {
   video: "video",
 } as const;
 export type SlotKey = keyof typeof FIELD_NAMES;
+
+export interface HealthResponse {
+  ready: boolean;
+  phase?: string;
+  busy?: boolean;
+  queued?: number;
+  error?: string | null;
+  max_image_mb?: number;
+  max_video_mb?: number;
+}
