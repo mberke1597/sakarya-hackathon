@@ -129,7 +129,7 @@ interface Props extends Omit<HeadProps, "onLoaded"> {
 export function ViewerCanvas({ bounds, axes, request, ...head }: Props) {
   return (
     <Canvas flat camera={{ position: [0, 0, 0.5], fov: 35, near: 0.01, far: 20 }} dpr={[1, 2]}>
-      <color attach="background" args={["#0b1220"]} />
+      <color attach="background" args={["#0c1719"]} />
       {/* Yerel ışıklar: ağdan HDR indirmez (çevrimdışı çalışır) */}
       {/* Doku zaten aydınlatılmış: güçlü ortam ışığı + kamerayla dönen yumuşak ışık (şekil değişimi görünsün diye) */}
       <ambientLight intensity={2.2} />
