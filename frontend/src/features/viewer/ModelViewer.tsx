@@ -20,11 +20,11 @@ class Boundary extends Component<{ children: ReactNode }, { err?: string }> {
 const NO_TOOLS: NoseToolRegion[] = [];
 
 export function ModelViewer({ url }: { url: string }) {
-  const { reset, regionsUrl, metaUrl, markReady, startedAt, readyAt } = useReconstruction();
-  const ed = useNoseEditor(regionsUrl, metaUrl);
+  const { reset, markReady, startedAt, readyAt } = useReconstruction();
+  const ed = useNoseEditor();
+  const { activeId, setActiveId } = ed;
   const [bounds, setBounds] = useState<Bounds>();
   const [request, setRequest] = useState<CameraRequest>();
-  const [activeId, setActiveId] = useState<string>();
   const [comparing, setComparing] = useState(false);
   const exportRef = useRef<ExportFn | null>(null);
   const loaded = !!bounds;
