@@ -1,11 +1,13 @@
-# Nose Studio — Desktop Web Frontend (Phase 1–4)
+# Nose Studio — frontend
 
 ```
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173 (ağdan telefon: http://<pc-ip>:5173)
 ```
 
-- `.env`: `VITE_API_BASE_URL`, `VITE_USE_MOCK=true` (mock servis + `public/samples`). Gerçek backend için `false`.
-- `npm run gen:sample` sentetik `model.glb` / `regions.json` / `meta.json` üretir (regions şeması varsayımsaldır).
-- Mock mantığı yalnızca `src/services/mockReconstructionApi.ts` içindedir; UI bileşenleri servis seçimini bilmez.
-- Sıradaki: Phase 5 (burun araçları), kamera presetleri, karşılaştırma, undo/export.
+Tarayıcı yalnızca Vite ile konuşur: `/api/*` -> backend (`vite.config.ts`, varsayılan http://localhost:8000).
+
+- Gerçek backend: `model/run_server.sh` çalışırken `npm run dev`.
+- Mock backend (GPU yok, sentetik veri): `node ../tools/mock-backend/server.mjs` (port 8001), sonra `API_TARGET=http://localhost:8001 npm run dev`.
+- `VITE_API_URL` ile doğrudan adres verilebilir (`.env.example`).
+- Deformasyon: `src/features/nose-editor/deformCore.ts` = `model/regions.py apply_tool()` portu.
