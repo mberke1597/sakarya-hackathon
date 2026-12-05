@@ -42,7 +42,7 @@ export function CompareViewer(p: Props) {
 
   if (p.layout === "side") {
     const pane = (name: string, tone: string, child: ReactNode) => (
-      <div className="relative h-[42vh] min-h-[300px] overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)] md:h-[calc(100vh-15rem)]">
+      <div className="relative h-[42vh] min-h-[300px] touch-none overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)] md:h-[calc(100vh-15rem)]">
         {child}
         <span className={`${label} left-3 ${tone}`}>{name}</span>
       </div>
@@ -62,7 +62,7 @@ export function CompareViewer(p: Props) {
   };
   return (
     <div className="space-y-2" data-testid="compare-curtain">
-      <div ref={box} className="relative h-[55vh] min-h-[320px] overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)] md:h-[calc(100vh-17rem)]">
+      <div ref={box} className="relative h-[55vh] min-h-[320px] touch-none overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)] md:h-[calc(100vh-17rem)]">
         <div className="absolute inset-0">{before}</div>
         <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${p.curtain}%)` }}>{after}</div>
         <span className={`${label} left-3 text-warn`}>Öncesi</span>

@@ -65,7 +65,29 @@ export function ModelViewer({ url }: { url: string }) {
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="relative h-[60vh] min-h-[380px] overflow-hidden lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
+      <div className="relative min-w-0">
+          {loaded && (
+            <div className="glass mb-2 flex flex-wrap items-center gap-0.5 p-1 lg:absolute lg:right-3 lg:top-3 lg:z-10 lg:mb-0 lg:max-w-[calc(100%-1.5rem)] lg:justify-end" role="toolbar" aria-label="Düzenleme araçları">
+              <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
+              <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
+              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+              <button
+                className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
+                aria-pressed={comparing}
+                onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
+                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
+                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
+                title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
+              <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
+              <button className="btn btn-quiet btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
+              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
+              <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
+              <button className="btn btn-primary btn-sm" disabled={!canCompare} data-testid="compare-btn"
+                title="Önce / sonra modelini farklı açılardan karşılaştırın"
+                onClick={() => nav("/compare" + (jobId ? `?job=${jobId}` : ""))}>Karşılaştır</button>
+            </div>
+          )}
+      <div className="relative h-[56vh] min-h-[340px] touch-none overflow-hidden lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
         <Boundary>
           <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
             tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
@@ -81,35 +103,15 @@ export function ModelViewer({ url }: { url: string }) {
         )}
 
         {total && (
-          <span className="glass num absolute bottom-12 left-3 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
+          <span className="glass num absolute bottom-3 left-3 sm:bottom-12 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
             {clientTotal != null ? "Hazır olma süresi" : "İşlem süresi"} <span className="font-semibold text-fg">{total} sn</span>
           </span>
         )}
 
-        {loaded && (
-          <div className="glass absolute right-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-0.5 p-1" role="toolbar" aria-label="Düzenleme araçları">
-            <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
-            <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
-            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-            <button
-              className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
-              aria-pressed={comparing}
-              onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
-              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
-              onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
-              title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
-            <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
-            <button className="btn btn-quiet btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
-            <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-            <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
-            <button className="btn btn-primary btn-sm" disabled={!canCompare} data-testid="compare-btn"
-              title="Önce / sonra modelini farklı açılardan karşılaştırın"
-              onClick={() => nav("/compare" + (jobId ? `?job=${jobId}` : ""))}>Karşılaştır</button>
-          </div>
-        )}
 
         {comparing && <span className="glass absolute bottom-10 left-1/2 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn">Orijinal model gösteriliyor</span>}
-        <p className="glass pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
+        <p className="glass pointer-events-none absolute bottom-3 left-3 hidden px-2.5 sm:block py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
+      </div>
       </div>
 
       <aside className="card space-y-7 p-4 lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] lg:overflow-y-auto">

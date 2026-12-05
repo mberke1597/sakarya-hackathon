@@ -79,10 +79,10 @@ export function UploadPage() {
     : `Hazır: ${sent.join(", ")} gönderilecek`;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-9 pb-28">
-      <section className="flex items-end justify-between gap-8">
+    <div className="mx-auto max-w-6xl space-y-9 pb-32">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
         <div>
-          <h1 className="text-[30px] font-semibold leading-tight tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
+          <h1 className="text-[24px] font-semibold leading-tight sm:text-[30px] tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
           <p className="mt-2 max-w-[58ch] text-[15px] leading-relaxed text-dim">
             Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin. Model otomatik oluşturulur; ardından burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
           </p>
@@ -90,7 +90,7 @@ export function UploadPage() {
             {GUIDE.map((g) => <li key={g} className="flex items-center gap-1.5"><CheckIcon className="text-accent" width={14} height={14} />{g}</li>)}
           </ul>
         </div>
-        <p role="status" data-testid="health" className={`flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium
+        <p role="status" data-testid="health" className={`flex w-fit max-w-full shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium
           ${hv.tone === "ok" ? "border-accent/40 bg-accent/10 text-accent" : hv.tone === "wait" ? "border-line-strong text-dim" : "border-warn/40 bg-warn/10 text-warn"}`}>
           <span className={`h-1.5 w-1.5 rounded-full bg-current ${hv.tone === "wait" ? "pulse-dot" : ""}`} />
           {hv.text}
@@ -149,9 +149,9 @@ export function UploadPage() {
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-3.5">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
           {armed && healthReady && left !== undefined ? (
-            <p data-testid="auto-countdown" className="flex items-center gap-2 text-sm text-accent" aria-live="polite">
+            <p data-testid="auto-countdown" className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-accent sm:text-sm" aria-live="polite">
               Model {left} sn içinde oluşturuluyor…
               <button type="button" onClick={() => setCancelledSig(sig)} className="btn px-2 py-0.5 text-xs">İptal</button>
             </p>
@@ -162,7 +162,7 @@ export function UploadPage() {
           <button
             disabled={!canSubmit}
             onClick={() => void start()}
-            className="btn btn-primary px-6 py-2.5 text-[15px]"
+            className="btn btn-primary shrink-0 px-4 py-2.5 text-[15px] sm:px-6"
           >
             Modeli oluştur
           </button>

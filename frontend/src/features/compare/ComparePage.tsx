@@ -81,12 +81,12 @@ export function ComparePage() {
   };
   const doPdf = async () => {
     const w = window.open("", "_blank"); // tıklama anında (eşzamanlı) aç: açılır pencere engelleyiciye takılmasın
+    if (!w) { setSheetErr("Açılır pencere engellendi. Tarayıcıda bu site için açılır pencerelere izin verin ya da \"Pafta PNG\" ile indirip yazdırın."); return; }
     setBusy("pdf"); setSheetErr(undefined);
     try {
       const url = (await makeSheet()).toDataURL("image/png");
-      if (!w) throw new Error("Açılır pencere engellendi. PNG indirip yazdırabilirsiniz.");
       writePrintWindow(w, url);
-    } catch (e) { w?.close(); setSheetErr((e as Error).message); } finally { setBusy(null); }
+    } catch (e) { w.close(); setSheetErr((e as Error).message); } finally { setBusy(null); }
   };
   const back = () => nav("/reconstruction" + (r.jobId ? `?job=${r.jobId}` : ""));
   const seg = (on: boolean) => `btn btn-sm ${on ? "!border-accent/60 !bg-accent/12 !text-accent-strong" : "btn-quiet"}`;
