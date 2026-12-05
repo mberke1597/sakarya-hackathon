@@ -121,7 +121,7 @@ export function UploadPage() {
               <h2 id="req" className="text-base font-semibold">Zorunlu fotoğraflar</h2>
               <span className="text-sm text-dim">Üçü de gerekli</span>
             </div>
-            <div className="grid grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               {REQUIRED.map((k) => <PhotoSlot key={k} slot={k} required file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
@@ -131,7 +131,7 @@ export function UploadPage() {
               <h2 id="opt" className="text-base font-semibold">İsteğe bağlı fotoğraflar</h2>
               <span className="text-sm text-dim">Profiller burun profilini, alttan fotoğraf burun altını netleştirir</span>
             </div>
-            <div className="grid grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               {[...OPTIONAL, ...OPTIONAL_EXTRA].map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
             </div>
           </section>

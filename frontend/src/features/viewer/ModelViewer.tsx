@@ -59,11 +59,13 @@ export function ModelViewer({ url }: { url: string }) {
   const canCompare = loaded && !!ed.regions && ed.regions.tools.length > 0 && !toolsProblem;
 
   const holdBefore = (on: boolean) => () => setComparing(on);
-  const total = startedAt && readyAt ? ((readyAt - startedAt) / 1000).toFixed(1) : null;
+  // Sayfa ?job= ile yeniden açıldıysa tarayıcı süresi yoktur: sunucunun işlem süresini göster.
+  const clientTotal = startedAt && readyAt ? (readyAt - startedAt) / 1000 : undefined;
+  const total = (clientTotal ?? ed.meta?.processing_seconds)?.toFixed(1) ?? null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_22rem] gap-5">
-      <div className="relative h-[calc(100vh-8.5rem)] min-h-[500px] overflow-hidden rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="relative h-[60vh] min-h-[380px] overflow-hidden lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
         <Boundary>
           <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
             tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
@@ -79,13 +81,13 @@ export function ModelViewer({ url }: { url: string }) {
         )}
 
         {total && (
-          <span className="glass num absolute left-3 top-3 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
-            Hazır olma süresi <span className="font-semibold text-fg">{total} sn</span>
+          <span className="glass num absolute bottom-12 left-3 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
+            {clientTotal != null ? "Hazır olma süresi" : "İşlem süresi"} <span className="font-semibold text-fg">{total} sn</span>
           </span>
         )}
 
         {loaded && (
-          <div className="glass absolute right-3 top-3 flex items-center gap-0.5 p-1" role="toolbar" aria-label="Düzenleme araçları">
+          <div className="glass absolute right-3 top-3 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center justify-end gap-0.5 p-1" role="toolbar" aria-label="Düzenleme araçları">
             <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
             <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
             <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
@@ -110,7 +112,7 @@ export function ModelViewer({ url }: { url: string }) {
         <p className="glass pointer-events-none absolute bottom-3 left-3 px-2.5 py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
       </div>
 
-      <aside className="card h-[calc(100vh-8.5rem)] min-h-[500px] space-y-7 overflow-y-auto p-4">
+      <aside className="card space-y-7 p-4 lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] lg:overflow-y-auto">
         <CameraPresets active={request?.preset} onPick={go} />
         <hr className="border-line" />
         {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-danger/40 p-3 text-sm text-danger">Burun araçları yüklenemedi: {ed.error}</p>}

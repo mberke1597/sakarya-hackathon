@@ -40,6 +40,7 @@ export function ComparePage() {
   const tools = ed.regions?.tools ?? NO_TOOLS;
   const changed = useMemo(() => tools.filter((t) => Math.abs(ed.values[t.id] ?? 0) > 1e-9), [tools, ed.values]);
   const loaded = !!bounds;
+  const secs = r.startedAt && r.readyAt ? (r.readyAt - r.startedAt) / 1000 : ed.meta?.processing_seconds;
   const hasAnchors = !!ed.regions?.anchors && Object.keys(ed.regions.anchors).length > 0 && !!ed.regions.measurement_lines?.length;
   const rows = useMemo(() => mergeRows(mBefore, mAfter), [mBefore, mAfter]);
   const mview = ({ front: "front", bottom: "bottom" } as Record<string, string>)[request?.preset ?? "front"] ?? "right_profile";
@@ -134,6 +135,7 @@ export function ComparePage() {
           <p className="text-sm text-dim" data-testid="changed-summary">
             {changed.length > 0 ? `${changed.length} araçta değişiklik var: ${changed.map((t) => t.label).join(", ")}.` : "Henüz değişiklik yapılmadı; iki görünüm aynı."}
           </p>
+          {secs != null && <p className="num text-xs text-dim">{r.startedAt && r.readyAt ? "Hazır olma süresi" : "İşlem süresi"}: <span className="font-semibold text-fg">{secs.toFixed(1)} sn</span></p>}
           {sheetErr && <p role="alert" className="rounded-md border border-danger/40 p-2 text-xs text-danger">{sheetErr}</p>}
           {heat && <HeatLegend range={heatInfo.range} observed={heatInfo.observed} />}
           {!hasAnchors && loaded && <p className="text-xs text-dim">Bu modelde ölçüm noktaları yok; ölçüm çizgileri kullanılamıyor.</p>}
