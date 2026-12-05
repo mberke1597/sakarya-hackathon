@@ -10,7 +10,7 @@ export class ApiError extends Error {
 
 /** Relative (/jobs/...) veya absolute sonuç URL'sini çözer. */
 export function resolveUrl(path: string): string {
-  return /^https?:\/\//.test(path) || path.startsWith("blob:")
+  return /^https?:\/\//.test(path) || path.startsWith("blob:") || (API_BASE_URL !== "" && (path === API_BASE_URL || path.startsWith(API_BASE_URL + "/")))
     ? path
     : `${API_BASE_URL}${path.startsWith("/") ? "" : "/"}${path}`;
 }
