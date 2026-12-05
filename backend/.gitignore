@@ -1,0 +1,16 @@
+# FLAME-derived data: generated locally by build_assets.py, may not be redistributed
+assets/*.npz
+# outputs / personal data (photos, videos, models of real people) - never commit
+regions_debug/
+__pycache__/
+*.glb
+*.ply
+*.obj
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.mp4
+*.mov
+test_person*/
+jobs/
