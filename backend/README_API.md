@@ -24,6 +24,10 @@ Optional environment variables (set them before `run_server.sh`, e.g. `WARM_LAYO
 | `MAX_IMAGE_MB` / `MAX_VIDEO_MB` | `25` / `100` | Upload limits (413 above) |
 | `JOBS_DIR` | `~/nose_jobs` | Uploads and outputs (WSL disk) |
 
+## Quality preset (QUALITY env var)
+
+`QUALITY=high` (default): FLAME fit 1000 / 3000 iterations (per-view / global) plus nose refinement; about 3-3.5 min per job on a 6 GB laptop GPU. `QUALITY=fast`: 300 / 450 iterations, no nose refinement, about 1 min. Override with `FIT_ITERS`, `FIT_GLOBAL_ITERS`, `NOSE_REFINE=0|1`. The 5-view layout is warmed up at startup in both modes. `JOB_TIMEOUT_S` defaults to 540 s.
+
 ## 2. Wait for ready
 
 ```

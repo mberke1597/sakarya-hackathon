@@ -36,7 +36,7 @@ JPEG_QUALITY = 92
 SEEN_FEATHER = 0.03           # total view weight at which a texel counts as fully seen (below: blend with fill)
 FILL_PRIOR = 0.02             # weight of "base colour" in unseen texels (higher = residual fades faster)
 HAIR_VOLUME = os.environ.get("HAIR_VOLUME", "1") == "1"               # see refine.HairVolume
-NOSE_REFINE = os.environ.get("NOSE_REFINE", "0") == "1"            # see nose_refine.NoseRefine
+NOSE_REFINE = os.environ.get("NOSE_REFINE", "0" if os.environ.get("QUALITY", "high").strip().lower() == "fast" else "1") == "1"            # see nose_refine.NoseRefine
 EXPORT_EXPRESSION = os.environ.get("EXPORT_EXPRESSION", "1") == "1"   # see Exporter.head_mesh
 EYE_FADE_M = 0.006            # feather of the front-only eye region
 EYE_SIDE_SUPPRESS = 0.995     # how much the side views are suppressed inside the eye region

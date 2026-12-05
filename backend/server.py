@@ -16,8 +16,9 @@ Environment (all optional):
     JOBS_DIR       job folder (uploads + outputs)              default ~/nose_jobs
     WARM_LAYOUTS   comma list of view counts to warm up        default "5"     ("" = no warm-up)
     VIDEO_MODE     replace_profiles | fill_missing             default replace_profiles (see _fit_inputs)
+    QUALITY        high (default: fit 1000/3000 iters + nose refinement, ~3-3.5 min/job) | fast (300/450, no nose refine, ~1 min)
     MAX_FIT_VIEWS  max images sent into the fit                default 5 (7 views: 76 s fit vs 46 s for 5)
-    JOB_TIMEOUT_S  a running job is failed after this          default 480 (8 min; competition gate 10 min)
+    JOB_TIMEOUT_S  a running job is failed after this          default 540 (9 min; competition gate 10 min)
     MAX_IMAGE_MB   per-photo upload limit                      default 25
     MAX_VIDEO_MB   video upload limit                          default 100
 """
@@ -33,6 +34,7 @@ from fastapi.responses import FileResponse
 
 VERSION = "0.3"
 JOBS_DIR = os.path.expanduser(os.environ.get("JOBS_DIR", "~/nose_jobs"))
+QUALITY = os.environ.get("QUALITY", "high").strip().lower()      # high (default) | fast, see README_API.md
 WARM_LAYOUTS = [int(x) for x in os.environ.get("WARM_LAYOUTS", "5").replace(" ", "").split(",") if x]
 VIDEO_MODE = os.environ.get("VIDEO_MODE", "replace_profiles").strip()
 if VIDEO_MODE not in ("replace_profiles", "fill_missing"):
@@ -43,7 +45,7 @@ VIDEO_MIN_SIDE_YAW = 50.0     # a frame must be turned at least this far to take
 VIDEO_MIN_GAP = 10.0          # top-up frames must be at least this far (deg) from every image already in the fit
 NOMINAL_YAW = {"left_profile": -90.0, "left_45": -45.0, "front": 0.0, "right_45": 45.0, "right_profile": 90.0}
 MAX_FIT_VIEWS = int(os.environ.get("MAX_FIT_VIEWS", "5"))
-JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "480"))
+JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "540"))
 MAX_IMAGE_MB = float(os.environ.get("MAX_IMAGE_MB", "25"))
 MAX_VIDEO_MB = float(os.environ.get("MAX_VIDEO_MB", "100"))
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -101,7 +103,7 @@ def _engine_init():
             name = f"_warmup{n}"
             wdir = inputs.warmup_set(os.path.expanduser(f"~/tmp/jobs/{name}"), n=n)
             _clear(name)
-            r = p.run(wdir, name)
+            r = p.run(wdir, name, iters=20, global_iters=20)      # warm-up: shapes matter, not iteration count
             ex.export(r["tracking_dir"], r["preprocessed_dir"], os.path.expanduser(f"~/tmp/jobs/{name}_out"))
             _clear(name)
         STATE["warmup_seconds"] = round(time.time() - t1, 1)
