@@ -3,12 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import type { SlotKey } from "@/types/api";
 import { useHealth, type HealthState } from "@/services/useHealth";
-import { CheckIcon } from "@/components/ui/icons";
+import { CheckIcon, PlusIcon } from "@/components/ui/icons";
 import { PhotoSlot } from "./PhotoSlot";
 import { VideoCard } from "./VideoCard";
 import { MODES, OPTIONAL, OPTIONAL_EXTRA, REQUIRED, BULK_ORDER, allRequiredPresent, requiredSlots, validateFile, type InputMode } from "./uploadValidation";
 
-const GUIDE = ["İyi ve eşit aydınlatma", "Nötr yüz ifadesi", "Yüz kadrajı doldursun", "Gözlük takmayın"];
+const GUIDE: [string, string][] = [
+  ["İyi ve eşit aydınlatma", "Yüze gölge düşmeyen, yumuşak ve eşit bir ışık kullanın."],
+  ["Nötr yüz ifadesi", "Gülmeden, kaşlarınızı kaldırmadan doğal durun."],
+  ["Yüz kadrajı doldursun", "Yüzünüz kadrajın büyük bölümünü kaplasın."],
+  ["Gözlük takmayın", "Gözlük ve yüzü kapatan aksesuarları çıkarın."],
+];
 
 function healthView(h: HealthState): { tone: "ok" | "wait" | "bad"; text: string } {
   switch (h.kind) {
@@ -96,67 +101,63 @@ export function UploadPage() {
     : !healthReady ? hv.text
     : `Hazır: ${sent.join(", ")} gönderilecek`;
 
+  const selMode = MODES.find((m) => m.key === mode);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-9 pb-32">
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-8">
+    <div className="mx-auto max-w-6xl pb-32">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-8">
         <div>
-          <h1 className="text-[24px] font-semibold leading-tight sm:text-[30px] tracking-tight">Fotoğraf veya videodan kişiye özel 3D baş</h1>
-          <p className="mt-2 max-w-[58ch] text-[15px] leading-relaxed text-dim">
+          <h1 className="text-[26px] font-bold leading-[1.15] tracking-[-0.02em] sm:text-display">Yüzünüzün fotoğraflarını yükleyin</h1>
+          <p className="mt-3 max-w-[58ch] text-base leading-relaxed text-dim">
             Önden ve iki çaprazdan çekilmiş fotoğrafları ya da bir baş çevirme videosunu yükleyin, ardından “Modeli oluştur”a basın. Sonra burnu milimetre ve derece cinsinden düzenleyip öncesi ile karşılaştırabilirsiniz.
           </p>
-          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-dim">
-            {GUIDE.map((g) => <li key={g} className="flex items-center gap-1.5"><CheckIcon className="text-accent" width={14} height={14} />{g}</li>)}
-          </ul>
         </div>
-        <p role="status" data-testid="health" className={`flex w-fit max-w-full shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium
-          ${hv.tone === "ok" ? "border-accent/40 bg-accent/10 text-accent" : hv.tone === "wait" ? "border-line-strong text-dim" : "border-warn/40 bg-warn/10 text-warn"}`}>
-          <span className={`h-1.5 w-1.5 rounded-full bg-current ${hv.tone === "wait" ? "pulse-dot" : ""}`} />
+        <p role="status" data-testid="health" className={`pill shrink-0 ${hv.tone === "ok" ? "pill-ok" : hv.tone === "wait" ? "" : "pill-bad"}`}>
+          <span className={`dot ${hv.tone === "wait" ? "pulse-dot" : ""}`} />
           {hv.text}
         </p>
       </section>
 
+      <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-9">
       <section aria-labelledby="mode">
-        <h2 id="mode" className="mb-3 text-base font-semibold">Girdi yöntemi</h2>
-        <div role="radiogroup" aria-label="Girdi modu" data-testid="mode-selector" className="grid gap-3 sm:grid-cols-3">
-          {MODES.map((m) => {
-            const on = mode === m.key;
-            return (
-              <button key={m.key} type="button" role="radio" aria-checked={on} data-testid={`mode-${m.key}`}
-                onClick={() => setMode(m.key as InputMode)}
-                className={`rounded-lg border p-3 text-left transition ${on ? "border-accent bg-accent/10" : "border-line bg-panel hover:border-line-strong"}`}>
-                <span className="block text-sm font-semibold">{m.title}</span>
-                <span className="mt-1 block text-xs text-dim">{m.desc}</span>
-              </button>
-            );
-          })}
+        <h2 id="mode" className="mb-3 text-section font-semibold">Girdi yöntemi</h2>
+        <div role="radiogroup" aria-label="Girdi modu" data-testid="mode-selector" className="seg w-full sm:w-fit">
+          {MODES.map((m) => (
+            <button key={m.key} type="button" role="radio" aria-checked={mode === m.key} data-testid={`mode-${m.key}`}
+              onClick={() => setMode(m.key as InputMode)} className="flex-1">
+              {m.title}
+            </button>
+          ))}
         </div>
+        {selMode && <p className="mt-2.5 text-help text-dim">{selMode.desc}</p>}
       </section>
 
       {showPhotos && (
         <>
           <section aria-labelledby="req">
             <div className="mb-3 flex items-baseline gap-3">
-              <h2 id="req" className="text-base font-semibold">Zorunlu fotoğraflar</h2>
-              <span className="text-sm text-dim">Üçü de gerekli</span>
+              <h2 id="req" className="text-section font-semibold">Zorunlu fotoğraflar</h2>
+              <span className="text-sm text-dim">{3 - missing} / 3 hazır</span>
             </div>
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-dim">
-              <button type="button" className="btn btn-quiet btn-sm" onClick={() => bulkInput.current?.click()}>Birden çok fotoğraf seç</button>
+              <button type="button" className="btn w-full border-accent-line text-accent sm:w-auto sm:border-line-strong sm:text-fg" onClick={() => bulkInput.current?.click()}><PlusIcon />Birden çok fotoğraf seç</button>
               <input ref={bulkInput} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 onChange={(e) => { bulk(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
               <span>veya dosyaları sayfaya sürükleyin (dosya adı sırasıyla boş alanlara yerleşir)</span>
             </div>
             {bulkMsg && <p role="status" className="mb-3 text-xs text-warn">{bulkMsg}</p>}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {REQUIRED.map((k) => <PhotoSlot key={k} slot={k} required file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
 
           <section aria-labelledby="opt">
             <div className="mb-3 flex items-baseline gap-3">
-              <h2 id="opt" className="text-base font-semibold">İsteğe bağlı fotoğraflar</h2>
+              <h2 id="opt" className="text-section font-semibold">İsteğe bağlı fotoğraflar</h2>
               <span className="text-sm text-dim">Profiller burun profilini, alttan fotoğraf burun altını netleştirir</span>
             </div>
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {[...OPTIONAL, ...OPTIONAL_EXTRA].map((k) => <PhotoSlot key={k} slot={k} file={files[k]} onChange={set(k)} />)}
             </div>
           </section>
@@ -166,23 +167,44 @@ export function UploadPage() {
       {showVideo && (
         <section aria-labelledby="vid">
           <div className="mb-3 flex items-baseline gap-3">
-            <h2 id="vid" className="text-base font-semibold">{mode === "video" ? "Baş çevirme videosu" : "Video"}</h2>
+            <h2 id="vid" className="text-section font-semibold">{mode === "video" ? "Baş çevirme videosu" : "Video"}</h2>
             <span className="text-sm text-dim">{mode === "video" ? "Zorunlu" : "Fotoğraflara ek"}</span>
           </div>
           <VideoCard file={files.video} onChange={set("video")} />
         </section>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-ink/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:gap-6 sm:px-6 sm:py-3.5">
-          <p className={`text-sm ${canSubmit ? "text-accent" : "text-dim"}`} aria-live="polite">{reason}</p>
-          <button
-            disabled={!canSubmit}
-            onClick={() => void start()}
-            className="btn btn-primary shrink-0 px-4 py-2.5 text-[15px] sm:px-6"
-          >
-            Modeli oluştur
-          </button>
+      </div>
+
+      <aside className="card h-fit space-y-4 p-5 lg:sticky lg:top-24">
+        <h2 className="text-[17px] font-semibold">İyi bir çekim için</h2>
+        <ul className="space-y-4">
+          {GUIDE.map(([t, d]) => (
+            <li key={t} className="flex gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-raised text-accent"><CheckIcon /></span>
+              <span><span className="block text-sm font-semibold">{t}</span><span className="block text-help text-dim">{d}</span></span>
+            </li>
+          ))}
+        </ul>
+      </aside>
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-well">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-6 sm:py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className={`pill shrink-0 ${canSubmit || ready ? "pill-ok" : "pill-warn"}`}>{ready ? "Hazır" : "Eksik"}</span>
+            <p className={`text-sm ${canSubmit ? "text-accent" : "text-dim"}`} aria-live="polite">{reason}</p>
+          </div>
+          <div className="flex items-center gap-4">
+            <span className="hidden text-xs text-faint md:inline">Başlatma yalnızca sizin onayınızla yapılır</span>
+            <button
+              disabled={!canSubmit}
+              onClick={() => void start()}
+              className="btn btn-primary btn-lg w-full sm:w-auto"
+            >
+              Modeli oluştur
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -18,6 +18,7 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
   const [preview, setPreview] = useState<string>();
   const isVideo = slot === "video";
   const { title, hint } = SLOT_LABELS[slot];
+  const [name, angle] = title.includes("(") ? [title.slice(0, title.indexOf("(")).trim(), title.slice(title.indexOf("("))] : [title, ""];
 
   useEffect(() => {
     if (!file) { setPreview(undefined); return; }
@@ -36,12 +37,10 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
   const open = () => input.current?.click();
 
   return (
-    <div className="card enter flex flex-col gap-3 p-3.5">
+    <div className={`card enter flex flex-col gap-2.5 p-3 ${error ? "!border-danger-line" : file ? "!border-accent-line" : ""}`}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-semibold">{title}</span>
-        {file
-          ? <span className="flex items-center gap-1 text-xs font-medium text-accent"><CheckIcon width={13} height={13} strokeWidth={2.2} />Yüklendi</span>
-          : <span className={`text-xs ${required ? "font-medium text-warn" : "text-dim"}`}>{required ? "Zorunlu" : "İsteğe bağlı"}</span>}
+        <span className="text-[15px] font-semibold">{name}{angle && <span className="ml-1 text-accent">{angle}</span>}</span>
+        {!file && <span className={`text-xs ${required ? "font-medium text-warn-fg" : "text-faint"}`}>{required ? "Zorunlu" : "İsteğe bağlı"}</span>}
       </div>
 
       <div
@@ -53,8 +52,8 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
         onDragLeave={() => setDrag(false)}
         onDrop={(e) => { if (e.dataTransfer.files.length > 1) { setDrag(false); return; } e.preventDefault(); setDrag(false); accept(e.dataTransfer.files[0]); }}
         onClick={() => !file && open()}
-        className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[10px] border text-center transition-colors duration-200
-          ${drag ? "border-accent bg-accent/10" : file ? "border-line bg-ink" : "cursor-pointer border-dashed border-line-strong bg-ink/60 hover:border-accent/60 hover:bg-ink"}`}
+        className={`relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[12px] border text-center sm:aspect-auto sm:h-44 transition-colors duration-200
+          ${drag ? "border-accent bg-accent/10" : error ? "border-danger-line bg-danger-wash" : file ? "border-accent-line bg-ok-bg" : "cursor-pointer border-dashed border-[#34494f] bg-well hover:border-accent/60"}`}
       >
         {file && preview ? (
           isVideo ? <video src={preview} className="h-full w-full object-cover" muted controls />
@@ -66,6 +65,8 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
             <p className="text-xs text-faint">Sürükleyin veya tıklayın</p>
           </div>
         )}
+        {file && <span className="pill pill-ok absolute left-2.5 top-2.5"><CheckIcon width={12} height={12} strokeWidth={2.2} />Yüklendi</span>}
+        {error && !file && <span className="pill pill-bad absolute left-2.5 top-2.5">Hata</span>}
       </div>
 
       <input ref={input} type="file" hidden accept={isVideo ? "video/*" : "image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"}
@@ -74,7 +75,7 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
       {file && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="min-w-0 truncate text-dim" title={file.name}>
-            {file.name} <span className="num text-faint">{(file.size / 1048576).toFixed(1)} MB</span>
+            {file.name} <span className="num text-faint">· {(file.size / 1048576).toFixed(1).replace(".", ",")} MB</span>
           </span>
           <span className="flex shrink-0 gap-1">
             <button className="btn btn-quiet btn-sm" onClick={open}>Değiştir</button>
@@ -82,7 +83,7 @@ export function PhotoSlot({ slot, file, required, onChange }: Props) {
           </span>
         </div>
       )}
-      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger-fg">{error}</p>}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 import type { CameraPresetId } from "@/types/model";
 
-export const PRESETS: { id: CameraPresetId; label: string; yaw: number }[] = [
-  { id: "left_profile", label: "Sol −90°", yaw: -90 },
-  { id: "left_45", label: "Sol −45°", yaw: -45 },
-  { id: "front", label: "Ön 0°", yaw: 0 },
-  { id: "right_45", label: "Sağ +45°", yaw: 45 },
-  { id: "right_profile", label: "Sağ +90°", yaw: 90 },
-  { id: "bottom", label: "Alt", yaw: 0 },
+export const PRESETS: { id: CameraPresetId; label: string; short: string; yaw: number }[] = [
+  { id: "left_profile", label: "Sol −90°", short: "Sol 90°", yaw: -90 },
+  { id: "left_45", label: "Sol −45°", short: "Sol 45°", yaw: -45 },
+  { id: "front", label: "Ön 0°", short: "Ön", yaw: 0 },
+  { id: "right_45", label: "Sağ +45°", short: "Sağ 45°", yaw: 45 },
+  { id: "right_profile", label: "Sağ +90°", short: "Sağ 90°", yaw: 90 },
+  { id: "bottom", label: "Alt", short: "Alt", yaw: 0 },
 ];
 
 /** Yukarıdan görünüş: burun yönü kamera açısını gösterir. */
@@ -29,7 +29,19 @@ function Glyph({ yaw, bottom }: { yaw: number; bottom?: boolean }) {
   );
 }
 
-export function CameraPresets({ active, onPick }: { active?: CameraPresetId; onPick: (p: CameraPresetId) => void }) {
+const SEG_ORDER: CameraPresetId[] = ["front", "right_45", "left_45", "right_profile", "left_profile", "bottom"];
+
+export function CameraPresets({ active, onPick, variant = "grid" }: { active?: CameraPresetId; onPick: (p: CameraPresetId) => void; variant?: "grid" | "seg" }) {
+  if (variant === "seg") {
+    const items = SEG_ORDER.map((id) => PRESETS.find((p) => p.id === id)!);
+    return (
+      <div className="seg max-w-full overflow-x-auto" role="group" aria-label="Kamera görünümü">
+        {items.map((p) => (
+          <button key={p.id} onClick={() => onPick(p.id)} aria-pressed={active === p.id}>{p.short}</button>
+        ))}
+      </div>
+    );
+  }
   return (
     <section className="space-y-2.5" aria-labelledby="views">
       <h2 id="views" className="text-sm font-semibold">Görünümler</h2>

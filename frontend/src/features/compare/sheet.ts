@@ -16,7 +16,7 @@ function renderViews(objs: HeadObject[], bounds: Bounds, axes: RegionsFile["axes
     renderer.setSize(CELL, CELL, false);
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setClearColor(0x0c1719, 1);
+    renderer.setClearColor(0xeef2f1, 1);
     const up = parseAxis(axes.up);
     const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 20);
     cam.up.copy(up);
@@ -75,13 +75,14 @@ export async function renderSheet(inp: SheetInput): Promise<HTMLCanvasElement> {
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const g = c.getContext("2d")!;
-  g.fillStyle = "#0a1214"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#fbfcfb"; g.fillRect(0, 0, W, H);
   g.textBaseline = "alphabetic";
-  g.fillStyle = "#e8f0ef"; g.font = `700 44px ${F}`;
-  g.fillText("Burun Simülasyonu: Öncesi / Sonrası", M, 66);
-  g.fillStyle = "#9ab0b1"; g.font = `500 22px ${F}`;
+  g.fillStyle = "#13201f"; g.font = `700 44px ${F}`;
+  g.fillText("Burun Simülasyonu Paftası", M, 66);
+  g.fillStyle = "#5b6e6b"; g.font = `500 22px ${F}`;
   g.fillText(`${new Date().toLocaleString("tr-TR", { dateStyle: "long", timeStyle: "short" })}${inp.jobId ? `  ·  İş ${inp.jobId}` : ""}`, M, 100);
-  g.fillStyle = "#62dcc8"; g.font = `600 22px ${F}`;
+  g.fillStyle = "#13201f"; g.fillRect(M, 112, W - 2 * M, 2);
+  g.fillStyle = "#13201f"; g.font = `600 22px ${F}`;
   // uzun araç listesini satırlara böl
   let y = 134;
   const wrap = (txt: string, maxW: number) => {
@@ -94,40 +95,41 @@ export async function renderSheet(inp: SheetInput): Promise<HTMLCanvasElement> {
   const top = y + toolLines.length * 28 + 14;
 
   const rowsY = [top, top + CELL + 40 + 8];
-  [["Öncesi", "#e6ae4c", before], ["Sonrası", "#62dcc8", after]].forEach(([name, color, cells], r) => {
+  [["Öncesi", "#5b6e6b", before], ["Sonrası", "#1a8f7d", after]].forEach(([name, color, cells], r) => {
     const ry = rowsY[r];
     g.fillStyle = color as string; g.font = `700 26px ${F}`;
     g.fillText(name as string, M, ry + CELL / 2 + 8);
     (cells as HTMLCanvasElement[]).forEach((cv, i) => {
       const x = M + LBL + i * (CELL + GAP);
       g.drawImage(cv, x, ry);
-      g.fillStyle = "#9ab0b1"; g.font = `500 20px ${F}`;
+      g.strokeStyle = "#dfe5e3"; g.lineWidth = 1; g.strokeRect(x + 0.5, ry + 0.5, CELL - 1, CELL - 1);
+      g.fillStyle = "#5b6e6b"; g.font = `500 20px ${F}`;
       g.fillText(PRESETS[i].label, x + 4, ry + CELL + 28);
     });
   });
 
   let yy = rowsY[1] + CELL + 40 + 36;
   if (meas.length) {
-    g.fillStyle = "#e8f0ef"; g.font = `700 26px ${F}`;
+    g.fillStyle = "#13201f"; g.font = `700 26px ${F}`;
     g.fillText("Ölçümler", M, yy);
     yy += 14;
     const colW = (W - 2 * M - 40) / 2;
     meas.forEach((m, i) => {
       const col = Math.floor(i / rowsPerCol), row = i % rowsPerCol;
       const x = M + col * (colW + 40), ry = yy + 24 + row * 30;
-      g.font = `500 20px ${F}`; g.fillStyle = "#9ab0b1"; g.textAlign = "left";
+      g.font = `500 20px ${F}`; g.fillStyle = "#5b6e6b"; g.textAlign = "left";
       g.fillText(m.label, x, ry);
-      g.textAlign = "right"; g.fillStyle = "#e6ae4c";
+      g.textAlign = "right"; g.fillStyle = "#5b6e6b";
       g.fillText(m.before != null ? fmtMeasure(m.before, m.unit) : "–", x + colW * 0.62, ry);
-      g.fillStyle = "#62dcc8";
+      g.fillStyle = "#1a8f7d";
       g.fillText(m.after != null ? fmtMeasure(m.after, m.unit) : "–", x + colW * 0.82, ry);
-      g.fillStyle = "#e8f0ef";
+      g.fillStyle = "#13201f";
       g.fillText(m.before != null && m.after != null ? fmtDelta(m.after - m.before, m.unit) : "", x + colW, ry);
       g.textAlign = "left";
     });
     yy += tableH;
   }
-  g.fillStyle = "#6f8788"; g.font = `500 18px ${F}`;
+  g.fillStyle = "#5b6e6b"; g.font = `500 18px ${F}`;
   g.fillText("Bu görsel bir görselleştirme prototipidir; tıbbi teşhis veya cerrahi sonuç garantisi vermez.", M, H - 30);
   return c;
 }
@@ -139,7 +141,7 @@ export const canvasToBlob = (c: HTMLCanvasElement) =>
 export function writePrintWindow(w: Window, dataUrl: string) {
   w.document.open();
   w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Burun simülasyonu</title>
-<style>@page{size:landscape;margin:8mm}html,body{margin:0;background:#0a1214}img{width:100%;height:auto;display:block}</style></head>
+<style>@page{size:landscape;margin:8mm}html,body{margin:0;background:#fbfcfb}img{width:100%;height:auto;display:block}</style></head>
 <body><img src="${dataUrl}" alt="Burun öncesi/sonrası paftası"></body></html>`);
   w.document.close();
   const img = w.document.querySelector("img");

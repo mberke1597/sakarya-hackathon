@@ -21,7 +21,7 @@ const STAGE_SHORT: Record<string, string> = {
 };
 const STAGE_IDS = Object.keys(STAGE_LABELS);
 
-const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export function JobProgress() {
   const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode } = useReconstruction();
@@ -39,49 +39,57 @@ export function JobProgress() {
     : "Sırada bekliyor";
 
   return (
-    <div className="card enter mx-auto w-full max-w-3xl p-8">
-      <div className="flex items-start justify-between gap-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" aria-live="polite">{headline}</h1>
-          <p className="mt-1.5 text-sm text-dim">
-            {status === "uploading" ? "Fotoğraflarınız bu bilgisayardaki sunucuya aktarılıyor."
-              : processing ? "Birkaç on saniye sürer. Bu sayfayı açık tutun."
-              : loadingModel ? "Neredeyse hazır."
-              : "Önünüzdeki iş bitince başlayacak."}
-          </p>
+    <div className="enter mx-auto grid w-full max-w-5xl gap-5 lg:grid-cols-[1fr_1.4fr]">
+      <div className="card flex flex-col items-center p-8 text-center">
+        <div className="relative grid h-[260px] w-[260px] place-items-center">
+          <svg width="260" height="260" viewBox="0 0 260 260" className="absolute inset-0 -rotate-90" aria-hidden>
+            <circle cx="130" cy="130" r="120" fill="none" stroke="#1d2e34" strokeWidth="8" />
+            <circle cx="130" cy="130" r="120" fill="none" stroke="#3cc7b1" strokeWidth="8" strokeLinecap="round"
+              strokeDasharray="754" strokeDashoffset={754 * (1 - Math.min(1, Math.max(0, stageIdx + 0.5) / STAGE_IDS.length))} className="transition-all duration-500" />
+          </svg>
+          <div>
+            <div className="cap">GEÇEN SÜRE</div>
+            <div data-testid="elapsed" className="num mt-1 text-[56px] font-bold leading-none tracking-[-0.03em] sm:text-[64px]" aria-label={`Geçen süre ${fmt(elapsed)}`}>{fmt(elapsed)}</div>
+          </div>
         </div>
-        <div className="shrink-0 text-right">
-          <div data-testid="elapsed" className="num text-4xl font-semibold tracking-tight" aria-label={`Geçen süre ${fmt(elapsed)}`}>{fmt(elapsed)}</div>
-          <div className="text-xs text-dim">geçen süre</div>
-        </div>
+        <p className="mt-5 text-sm text-dim">Tahmini toplam süre yaklaşık 3 dakika</p>
+        {inputMode && <p data-testid="input-mode" className="pill mt-4">Girdi: {MODE_LABELS[inputMode]}</p>}
+        <p className="mt-4 text-help text-faint">Bu sayfayı kapatsanız bile iş sunucuda devam eder.</p>
       </div>
 
-      <ol className="mt-9 grid grid-cols-6 gap-2" aria-label="İşlem aşamaları">
-        {STAGE_IDS.map((id, i) => {
-          const done = i < stageIdx;
-          const active = i === stageIdx;
-          return (
-            <li key={id} className="min-w-0" aria-current={active ? "step" : undefined}>
-              <div className="h-1.5 overflow-hidden rounded-full bg-line-strong">
-                <div className={`h-full rounded-full transition-all duration-500 ${done ? "w-full bg-accent" : active ? "w-1/2 bg-accent pulse-dot" : "w-0"}`} />
-              </div>
-              <div className={`mt-2.5 flex items-center gap-1.5 text-[13px] ${done ? "text-dim" : active ? "font-medium text-fg" : "text-faint"}`}>
-                {done && <CheckIcon className="shrink-0 text-accent" width={13} height={13} strokeWidth={2.2} />}
-                <span className="truncate">{STAGE_SHORT[id]}</span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      {inputMode && <p data-testid="input-mode" className="mt-5 text-xs text-dim">Girdi: {MODE_LABELS[inputMode]}</p>}
-
-      {warnings.length > 0 && (
-        <ul className="mt-7 space-y-1.5 rounded-[10px] border border-warn/30 bg-warn/8 p-3.5 text-sm text-warn">
-          {warnings.map((w, i) => <li key={i} className="flex gap-2"><AlertIcon className="mt-0.5 shrink-0" width={14} height={14} />{w}</li>)}
-        </ul>
-      )}
-      {jobId && <p className="mt-7 text-xs text-faint">İş no: <span className="num">{jobId}</span></p>}
+      <div className="card p-6 sm:p-8">
+        <h1 className="text-section font-semibold" aria-live="polite">{headline}</h1>
+        <p className="mt-1 text-sm text-dim">
+          {status === "uploading" ? "Fotoğraflarınız bu bilgisayardaki sunucuya aktarılıyor."
+            : processing ? "Birkaç on saniye sürer. Bu sayfayı açık tutun."
+            : loadingModel ? "Neredeyse hazır."
+            : "Önünüzdeki iş bitince başlayacak."}
+        </p>
+        <ol className="mt-5" aria-label="İşlem aşamaları">
+          {STAGE_IDS.map((id, i) => {
+            const done = i < stageIdx;
+            const active = i === stageIdx;
+            return (
+              <li key={id} className="flex items-center gap-4 border-b border-line-soft py-3.5 last:border-0" aria-current={active ? "step" : undefined}>
+                <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-xs font-semibold num ${done ? "bg-accent-wash text-accent" : active ? "bg-accent text-accent-ink" : "border border-line-strong text-faint"}`}>
+                  {done ? <CheckIcon width={13} height={13} strokeWidth={2.4} /> : i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block text-[15px] font-semibold ${active ? "text-accent" : done ? "text-fg" : "text-faint"}`}>{STAGE_SHORT[id]}</span>
+                  <span className="block text-help text-dim">{STAGE_LABELS[id]}</span>
+                </span>
+                {active && <span className="pulse-dot h-1.5 w-6 shrink-0 rounded-full bg-accent" aria-hidden />}
+              </li>
+            );
+          })}
+        </ol>
+        {warnings.length > 0 && (
+          <ul className="mt-5 space-y-2">
+            {warnings.map((w, i) => <li key={i} className="flex gap-2 rounded-[12px] border border-warn-line bg-warn-bg p-3 text-sm text-warn-fg"><AlertIcon className="mt-0.5 shrink-0" width={14} height={14} />{w}</li>)}
+          </ul>
+        )}
+        {jobId && <p className="mt-5 text-xs text-faint">İş no: <span className="num">{jobId}</span></p>}
+      </div>
     </div>
   );
 }

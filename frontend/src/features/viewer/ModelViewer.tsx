@@ -64,67 +64,74 @@ export function ModelViewer({ url }: { url: string }) {
   const total = (clientTotal ?? ed.meta?.processing_seconds)?.toFixed(1) ?? null;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="relative min-w-0">
-          {loaded && (
-            <div className="glass mb-2 flex flex-wrap items-center gap-0.5 p-1 lg:absolute lg:right-3 lg:top-3 lg:z-10 lg:mb-0 lg:max-w-[calc(100%-1.5rem)] lg:justify-end" role="toolbar" aria-label="Düzenleme araçları">
-              <button className="btn btn-quiet btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
-              <button className="btn btn-quiet btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
-              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-              <button
-                className={`btn btn-sm ${comparing ? "!border-warn/60 !bg-warn/15 !text-warn" : "btn-quiet"}`}
-                aria-pressed={comparing}
-                onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
-                onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
-                onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
-                title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesi</button>
-              <button className="btn btn-quiet btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
-              <button className="btn btn-quiet btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
-              <span className="mx-1 h-5 w-px bg-line-strong" aria-hidden />
-              <button className="btn btn-quiet btn-sm" onClick={reset}>Yeni oturum</button>
-              <button className="btn btn-primary btn-sm" disabled={!canCompare} data-testid="compare-btn"
-                title="Önce / sonra modelini farklı açılardan karşılaştırın"
-                onClick={() => nav("/compare" + (jobId ? `?job=${jobId}` : ""))}>Karşılaştır</button>
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_25rem]">
+      <div className="flex min-w-0 flex-col gap-3 lg:h-[calc(100vh-8.5rem)] lg:min-h-[540px]">
+        {loaded && (
+          <div className="flex flex-wrap items-center justify-between gap-2" role="toolbar" aria-label="Düzenleme araçları">
+            {total ? (
+              <span className="pill num" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
+                <span className="dot text-accent" />
+                {clientTotal != null ? `Model ${total} sn'de hazırlandı` : `İşlem süresi ${total} sn`}
+              </span>
+            ) : <span />}
+            <div className="flex flex-wrap items-center gap-2">
+              <button className="btn btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
+              <button className="btn btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
+              <button className="btn btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
+              <button className="btn btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
+              <button className="btn btn-sm" onClick={reset}>Yeni oturum</button>
             </div>
-          )}
-      <div className="relative h-[56vh] min-h-[340px] touch-none overflow-hidden lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] rounded-[16px] border border-line bg-panel shadow-[var(--shadow-lift)]">
-        <Boundary>
-          <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
-            tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
-            onLoaded={(b) => { setBounds(b); markReady(); }} />
-        </Boundary>
-        {/* sahne: hafif vinyet ve zemin ışığı (yalnızca görsel katman) */}
-        <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(120% 90% at 50% 38%, transparent 55%, rgb(5 10 11 / 0.55) 100%)" }} />
-        {!loaded && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-dim">
-            <span className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent" />
-            Model yükleniyor
           </div>
         )}
-
-        {total && (
-          <span className="glass num absolute bottom-3 left-3 sm:bottom-12 px-2.5 py-1.5 text-xs text-dim" title="Yüklemeden düzenlenebilir modele kadar geçen süre">
-            {clientTotal != null ? "Hazır olma süresi" : "İşlem süresi"} <span className="font-semibold text-fg">{total} sn</span>
-          </span>
-        )}
-
-
-        {comparing && <span className="glass absolute bottom-10 left-1/2 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn">Orijinal model gösteriliyor</span>}
-        <p className="glass pointer-events-none absolute bottom-3 left-3 hidden px-2.5 sm:block py-1 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
+        <div className="relative h-[56vh] min-h-[340px] touch-none overflow-hidden rounded-[16px] border border-line bg-panel lg:h-auto lg:min-h-[440px] lg:flex-1">
+          <Boundary>
+            <ViewerCanvas url={url} bounds={bounds} axes={ed.regions?.axes} request={request}
+              tools={ed.regions?.tools ?? NO_TOOLS} values={comparing ? NO_VALUES : ed.values} exportRef={exportRef} scaleToMm={ed.scaleToMm}
+              onLoaded={(b) => { setBounds(b); markReady(); }} />
+          </Boundary>
+          {/* sahne: hafif vinyet ve zemin ışığı (yalnızca görsel katman) */}
+          <div className="pointer-events-none absolute inset-0" style={{ background: "radial-gradient(120% 90% at 50% 38%, transparent 55%, rgb(5 10 11 / 0.55) 100%)" }} />
+          {!loaded && (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-dim">
+              <span className="h-6 w-6 animate-spin rounded-full border-2 border-line-strong border-t-accent" />
+              Model yükleniyor
+            </div>
+          )}
+          {loaded && (
+            <button
+              className={`absolute right-3 top-3 z-10 inline-flex h-9 items-center gap-2 rounded-[10px] border px-3 sm:h-11 sm:px-4 text-[13px] font-semibold ${comparing ? "border-warn-line bg-warn-bg text-warn-fg" : "border-accent bg-well text-accent"}`}
+              aria-pressed={comparing}
+              onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
+              onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
+              onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
+              title="Basılı tutarak orijinal modeli görün"><EyeIcon /><span className="sm:hidden">Öncesi</span><span className="hidden sm:inline">Öncesini görmek için basılı tut</span></button>
+          )}
+          {comparing && <span className="glass absolute left-1/2 top-16 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn-fg">Orijinal model gösteriliyor</span>}
+          <p className="glass pointer-events-none absolute left-3 top-3 hidden max-w-[300px] px-2.5 py-1.5 text-xs text-dim lg:block">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>
+          <div className="absolute bottom-3 left-1/2 z-10 hidden max-w-[calc(100%-1.5rem)] -translate-x-1/2 lg:block">
+            <CameraPresets variant="seg" active={request?.preset} onPick={go} />
+          </div>
+        </div>
+        <div className="lg:hidden"><CameraPresets variant="seg" active={request?.preset} onPick={go} /></div>
       </div>
-      </div>
 
-      <aside className="card space-y-7 p-4 lg:h-[calc(100vh-8.5rem)] lg:min-h-[500px] lg:overflow-y-auto">
-        <CameraPresets active={request?.preset} onPick={go} />
-        <hr className="border-line" />
-        {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-danger/40 p-3 text-sm text-danger">Burun araçları yüklenemedi: {ed.error}</p>}
-        {!ed.regions && !ed.error && <p className="text-sm text-dim">Burun araçları yükleniyor…</p>}
-        {toolsProblem && <p role="alert" data-testid="tools-problem" className="rounded-md border border-danger/40 p-3 text-sm text-danger">{toolsProblem}</p>}
-        {ed.regions && ed.regions.tools.length > 0 && !toolsProblem && (
-          <NoseEditorPanel tools={ed.regions.tools} values={ed.values} activeId={activeId} canUndo={ed.canUndo}
-            onSelect={select} onChange={ed.setValue} onCheckpoint={ed.checkpoint}
-            onResetTool={ed.resetTool} onUndo={ed.undo} onResetAll={ed.resetAll} />
-        )}
+      <aside className="flex flex-col overflow-hidden rounded-none border-l border-line-soft bg-well p-0 lg:h-[calc(100vh-8.5rem)] lg:min-h-[540px] lg:rounded-[16px]">
+        <div className="flex-1 space-y-7 px-6 py-5 lg:overflow-y-auto">
+          {ed.error && <p role="alert" data-testid="regions-error" className="rounded-md border border-danger/40 p-3 text-sm text-danger">Burun araçları yüklenemedi: {ed.error}</p>}
+          {!ed.regions && !ed.error && <p className="text-sm text-dim">Burun araçları yükleniyor…</p>}
+          {toolsProblem && <p role="alert" data-testid="tools-problem" className="rounded-md border border-danger/40 p-3 text-sm text-danger">{toolsProblem}</p>}
+          {ed.regions && ed.regions.tools.length > 0 && !toolsProblem && (
+            <NoseEditorPanel tools={ed.regions.tools} values={ed.values} activeId={activeId} canUndo={ed.canUndo}
+              onSelect={select} onChange={ed.setValue} onCheckpoint={ed.checkpoint}
+              onResetTool={ed.resetTool} onUndo={ed.undo} onResetAll={ed.resetAll} />
+          )}
+        </div>
+        <div className="mt-auto border-t border-line-soft p-5">
+          <button className="btn btn-primary btn-lg w-full" disabled={!canCompare} data-testid="compare-btn"
+            title="Önce / sonra modelini farklı açılardan karşılaştırın"
+            onClick={() => nav("/compare" + (jobId ? `?job=${jobId}` : ""))}>Karşılaştır</button>
+          <p className="mt-3 text-center text-xs text-faint">Sonuç bir tahmindir; gerçek cerrahi sonucu garanti etmez.</p>
+        </div>
       </aside>
     </div>
   );

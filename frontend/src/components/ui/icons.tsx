@@ -15,9 +15,8 @@ export const ChevronIcon = (p: P) => <svg {...base} {...p}><path d="M5 6.5l3 3 3
 
 /** Uygulama işareti: yandan profil çizgisi ve burun noktası. */
 export const BrandMark = (p: P) => (
-  <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden {...p}>
-    <rect x="0.75" y="0.75" width="24.5" height="24.5" rx="7" stroke="#3cc7b1" strokeOpacity="0.55" strokeWidth="1.5" />
-    <path d="M9 5.5c0 3.2.6 4.8 1.6 6.4.5.8 1.4 1.2 3.6 1.9.9.3.8 1.3-.2 1.5-.9.2-1 .9-.4 1.6 1 1.2.8 2.9-.6 3.7-1 .6-2.6.7-4 .2" stroke="#e8f0ef" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    <circle cx="14.6" cy="13.9" r="1.6" fill="#3cc7b1" />
+  <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden {...p}>
+    <rect width="32" height="32" rx="9" fill="#3cc7b1" />
+    <path d="M16 7v12q0 3-3 3m3-3q0 3 3 3" stroke="#06201b" strokeWidth="2.4" strokeLinecap="round" />
   </svg>
 );

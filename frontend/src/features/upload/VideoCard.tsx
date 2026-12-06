@@ -41,7 +41,7 @@ export function VideoCard({ file, onChange }: { file?: File; onChange: (f: File 
   const warn = duration !== undefined ? durationWarning(duration) : null;
 
   return (
-    <div className="card enter grid grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-6 p-4">
+    <div className="card enter grid grid-cols-1 gap-6 p-4 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div className="flex flex-col gap-2">
         <div
           role={file ? undefined : "button"}
@@ -52,8 +52,8 @@ export function VideoCard({ file, onChange }: { file?: File; onChange: (f: File 
           onDragLeave={() => setDrag(false)}
           onDrop={(e) => { e.preventDefault(); setDrag(false); accept(e.dataTransfer.files[0]); }}
           onClick={() => !file && open()}
-          className={`flex aspect-video items-center justify-center overflow-hidden rounded-[10px] border text-center transition-colors duration-200
-            ${drag ? "border-accent bg-accent/10" : file ? "border-line bg-black" : "cursor-pointer border-dashed border-line-strong bg-ink/60 hover:border-accent/60 hover:bg-ink"}`}
+          className={`flex min-h-[110px] aspect-video items-center justify-center overflow-hidden rounded-[12px] border text-center transition-colors duration-200
+            ${drag ? "border-accent bg-accent/10" : file ? "border-line bg-black" : "cursor-pointer border-dashed border-[#34494f] bg-well hover:border-accent/60"}`}
         >
           {file && preview ? (
             <video src={preview} className="h-full w-full object-contain" muted controls onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)} />
@@ -84,8 +84,8 @@ export function VideoCard({ file, onChange }: { file?: File; onChange: (f: File 
 
       <div className="flex flex-col justify-center">
         <div className="flex items-center gap-2">
-          <h3 className="text-base font-semibold">Kısa video ekleyin</h3>
-          <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">Bonus puan</span>
+          <h3 className="text-[17px] font-semibold">Kısa video ekleyin</h3>
+          <span className="pill pill-ok">MP4 · MOV · WebM</span>
           {file && <span className="flex items-center gap-1 text-xs font-medium text-accent"><CheckIcon width={13} height={13} strokeWidth={2.2} />Yüklendi</span>}
         </div>
         <p className="mt-1.5 max-w-[46ch] text-sm leading-relaxed text-dim">
