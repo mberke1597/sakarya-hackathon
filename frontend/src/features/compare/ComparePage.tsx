@@ -89,7 +89,7 @@ export function ComparePage() {
       writePrintWindow(w, url);
     } catch (e) { w.close(); setSheetErr((e as Error).message); } finally { setBusy(null); }
   };
-  const back = () => nav("/reconstruction" + (r.jobId ? `?job=${r.jobId}` : ""));
+  const back = () => nav(r.jobId ? `/jobs/${r.jobId}` : "/reconstruction");
   const toggles: { key: string; title: string; help: string; on: boolean; set: () => void }[] = [
     ...(hasAnchors ? [{ key: "measure", title: "Ölçümler", help: "Çizgi ve değer etiketleri", on: measure, set: () => setMeasure((v) => !v) }] : []),
     { key: "heat", title: "Fark haritası", help: "Değişim miktarı, mm", on: heat, set: () => setHeat((v) => !v) },

@@ -1,4 +1,4 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { ModelViewer } from "@/features/viewer/ModelViewer";
 import { MODE_LABELS } from "@/features/upload/uploadValidation";
 import { AlertIcon } from "@/components/ui/icons";
@@ -12,6 +12,7 @@ const INPUT_TR: Record<string, string> = {
 
 export function ReconstructionPage() {
   const r = useReconstruction();
+  const nav = useNavigate();
 
   if (r.status === "idle") {
     return (
@@ -38,7 +39,7 @@ export function ReconstructionPage() {
         </div>
         <div className="mt-6 flex flex-wrap items-center gap-2">
           <Link to="/" className="btn btn-primary btn-lg">Fotoğrafları düzelt</Link>
-          <button onClick={() => r.submit()} className="btn btn-lg">Yeniden dene</button>
+          {Object.keys(r.files).length > 0 && <button onClick={async () => { const id = await r.submit(); if (id) nav(`/jobs/${id}`); }} className="btn btn-lg">Yeniden dene</button>}
           {r.jobId && <span className="ml-auto text-xs text-faint">İş kodu <span className="num">{r.jobId}</span></span>}
         </div>
       </div>

@@ -15,5 +15,6 @@ export async function submitReconstruction(files: Partial<Record<SlotKey, File>>
   return request<ReconstructResponse>("/reconstruct", { method: "POST", body: form });
 }
 
+export const cancelJob = (id: string) => request<{ cancelled: boolean }>(`/jobs/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 export const getJob = (id: string) => request<JobResponse>(`/jobs/${encodeURIComponent(id)}`);
 export const getHealth = () => request<HealthResponse>("/health");

@@ -80,7 +80,7 @@ export function ModelViewer({ url }: { url: string }) {
               <button className="btn btn-sm" disabled={!modelUrl} onClick={() => { if (modelUrl) void downloadUrl(modelUrl, "burun-orijinal.glb"); }} title="Düzenlenmemiş, dokulu model (teslim için)"><DownloadIcon />Orijinal GLB</button>
               <button className="btn btn-sm" onClick={doExport} title="Burun değişiklikleri uygulanmış model"><DownloadIcon />Düzenlenmiş GLB</button>
               <button className="btn btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
-              <button className="btn btn-sm" onClick={reset}>Yeni oturum</button>
+              <button className="btn btn-sm" onClick={() => { reset(); nav("/"); }}>Yeni oturum</button>
             </div>
           </div>
         )}
