@@ -10,6 +10,13 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 
+/** Sunucudaki düzenlenmemiş, dokulu modeli (model.glb) olduğu gibi indirir (F12). */
+export async function downloadUrl(url: string, name: string) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`İndirilemedi (${res.status})`);
+  downloadBlob(await res.blob(), name);
+}
+
 export interface MeasureRow { id: string; label: string; unit: string; before?: number; after?: number }
 
 /** Yapılan değişikliklerin makine okunur özeti (burun-degisiklikler.json). */

@@ -6,7 +6,7 @@ import { CameraPresets } from "@/features/viewer/CameraPresets";
 import { Boundary } from "@/features/viewer/ModelViewer";
 import { makeSync } from "@/features/viewer/cameraSync";
 import type { Bounds, CameraRequest, ExportFn, HeadObject } from "@/features/viewer/ViewerCanvas";
-import { buildChangesJson, downloadBlob, downloadJson } from "@/features/export/exportFiles";
+import { buildChangesJson, downloadBlob, downloadJson, downloadUrl } from "@/features/export/exportFiles";
 import type { CameraPresetId, NoseToolRegion } from "@/types/model";
 import { DownloadIcon } from "@/components/ui/icons";
 import { CompareViewer, type CompareLayout } from "./CompareViewer";
@@ -66,6 +66,7 @@ export function ComparePage() {
   const doGlb = async () => {
     if (exportRef.current) downloadBlob(new Blob([await exportRef.current()], { type: "model/gltf-binary" }), "burun-duzenlenmis.glb");
   };
+  const doOrig = () => { if (r.modelUrl) void downloadUrl(r.modelUrl, "burun-orijinal.glb").catch((e) => setSheetErr((e as Error).message)); };
   const doJson = () => downloadJson(buildChangesJson({ jobId: r.jobId, tools, values: ed.values, scaleToMm: ed.scaleToMm, measurements: rows }));
   const makeSheet = async () => {
     if (!beforeObj.current || !afterObj.current || !bounds || !ed.regions) throw new Error("Model henüz hazır değil.");
@@ -167,8 +168,9 @@ export function ComparePage() {
             <div className="grid grid-cols-2 gap-2">
               <button className="btn btn-primary" onClick={doPng} disabled={!loaded || !!busy} data-testid="sheet-png"><DownloadIcon />{busy === "png" ? "Hazırlanıyor…" : "Pafta PNG"}</button>
               <button className="btn" onClick={doPdf} disabled={!loaded || !!busy} data-testid="sheet-pdf"><DownloadIcon />PDF</button>
-              <button className="btn" onClick={doGlb} disabled={!loaded}><DownloadIcon />GLB</button>
-              <button className="btn" onClick={doJson} disabled={!loaded}><DownloadIcon />JSON</button>
+              <button className="btn" onClick={doOrig} disabled={!r.modelUrl} title="Düzenlenmemiş, dokulu model (teslim için)" data-testid="glb-original"><DownloadIcon />Orijinal GLB</button>
+              <button className="btn" onClick={doGlb} disabled={!loaded} title="Burun değişiklikleri uygulanmış model"><DownloadIcon />Düzenlenmiş GLB</button>
+              <button className="btn col-span-2" onClick={doJson} disabled={!loaded} title="Uygulanan değişikliklerin listesi"><DownloadIcon />Değişiklik JSON</button>
             </div>
             {sheetErr && <p role="alert" className="rounded-[10px] border border-danger-line bg-danger-bg p-2 text-xs text-danger-fg">{sheetErr}</p>}
           </div>
