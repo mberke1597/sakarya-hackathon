@@ -1,6 +1,6 @@
 import { Component, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { buildChangesJson, downloadBlob, downloadJson } from "@/features/export/exportFiles";
+import { buildChangesJson, downloadBlob, downloadJson, downloadUrl } from "@/features/export/exportFiles";
 import { useReconstruction } from "@/features/reconstruction/ReconstructionContext";
 import { NoseEditorPanel } from "@/features/nose-editor/NoseEditorPanel";
 import { useNoseEditor } from "@/features/nose-editor/useNoseEditor";
@@ -22,7 +22,7 @@ export class Boundary extends Component<{ children: ReactNode }, { err?: string 
 const NO_TOOLS: NoseToolRegion[] = [];
 
 export function ModelViewer({ url }: { url: string }) {
-  const { reset, markReady, startedAt, readyAt, jobId } = useReconstruction();
+  const { reset, markReady, startedAt, readyAt, jobId, modelUrl } = useReconstruction();
   const nav = useNavigate();
   const ed = useNoseEditor();
   const { activeId, setActiveId } = ed;
@@ -77,7 +77,8 @@ export function ModelViewer({ url }: { url: string }) {
             <div className="flex flex-wrap items-center gap-2">
               <button className="btn btn-sm" disabled={!ed.canUndo} onClick={ed.undo}><UndoIcon />Geri al</button>
               <button className="btn btn-sm" onClick={ed.resetAll}><ResetIcon />Sıfırla</button>
-              <button className="btn btn-sm" onClick={doExport}><DownloadIcon />GLB indir</button>
+              <button className="btn btn-sm" disabled={!modelUrl} onClick={() => { if (modelUrl) void downloadUrl(modelUrl, "burun-orijinal.glb"); }} title="Düzenlenmemiş, dokulu model (teslim için)"><DownloadIcon />Orijinal GLB</button>
+              <button className="btn btn-sm" onClick={doExport} title="Burun değişiklikleri uygulanmış model"><DownloadIcon />Düzenlenmiş GLB</button>
               <button className="btn btn-sm" onClick={doJson} title="Yapılan değişikliklerin listesi (JSON)"><DownloadIcon />JSON indir</button>
               <button className="btn btn-sm" onClick={reset}>Yeni oturum</button>
             </div>

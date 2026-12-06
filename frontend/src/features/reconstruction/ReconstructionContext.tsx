@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import type { SlotKey } from "@/types/api";
-import { submitReconstruction } from "@/services/reconstructionApi";
+import { submitReconstruction, type Quality } from "@/services/reconstructionApi";
 import { resolveUrl } from "@/services/api";
 import { modeSlots, type InputMode } from "@/features/upload/uploadValidation";
 import { pollJob, type PollHandle } from "./jobPolling";
@@ -24,6 +24,8 @@ interface State {
   /** meta.json: modelin hangi girdilerle kurulduğu. */
   inputsUsed?: string[];
   fitInputs?: string[];
+  /** Gönderilen işin kalite modu. */
+  jobQuality?: Quality;
 }
 const initial: State = { status: "idle", warnings: [] };
 
@@ -32,6 +34,8 @@ interface Ctx extends State {
   setFiles: Dispatch<SetStateAction<Partial<Record<SlotKey, File>>>>;
   mode: InputMode;
   setMode: (m: InputMode) => void;
+  quality: Quality;
+  setQuality: (q: Quality) => void;
   submit: () => Promise<void>;
   markReady: () => void;
   reset: () => void;
@@ -47,6 +51,8 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(initial);
   const [files, setFiles] = useState<Partial<Record<SlotKey, File>>>({});
   const [mode, setMode] = useState<InputMode>("photos");
+  const [quality, setQualityState] = useState<Quality>(() => (sessionStorage.getItem("quality") === "fast" ? "fast" : "high"));
+  const setQuality = useCallback((q: Quality) => { setQualityState(q); sessionStorage.setItem("quality", q); }, []);
   const poll = useRef<PollHandle | null>(null);
   const busy = useRef(false);
 
@@ -90,12 +96,12 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     if (busy.current) return; // tekrarlı gönderimi engelle
     busy.current = true;
     poll.current?.stop();
-    setState({ ...initial, status: "uploading", startedAt: Date.now(), inputMode: mode });
+    setState({ ...initial, status: "uploading", startedAt: Date.now(), inputMode: mode, jobQuality: quality });
     try {
       const allowed = modeSlots(mode);
       const send: Partial<Record<SlotKey, File>> = {};
       allowed.forEach((k) => { if (files[k]) send[k] = files[k]; });
-      const r = await submitReconstruction(send);
+      const r = await submitReconstruction(send, quality);
       setState((s) => ({ ...s, status: "processing", jobId: r.job_id, jobStatus: r.status }));
       poll.current = pollJob(
         r.job_id,
@@ -120,7 +126,7 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
       busy.current = false;
       setState((s) => ({ ...s, status: "error", error: (e as Error).message }));
     }
-  }, [files, mode]);
+  }, [files, mode, quality]);
 
   const markReady = useCallback(() => {
     setState((s) => (s.readyAt ? s : { ...s, status: "ready", readyAt: Date.now() }));
@@ -133,5 +139,5 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     setState(initial);
   }, []);
 
-  return <C.Provider value={{ ...state, files, setFiles, mode, setMode, submit, markReady, reset }}>{children}</C.Provider>;
+  return <C.Provider value={{ ...state, files, setFiles, mode, setMode, quality, setQuality, submit, markReady, reset }}>{children}</C.Provider>;
 }

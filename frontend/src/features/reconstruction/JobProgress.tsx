@@ -24,7 +24,7 @@ const STAGE_IDS = Object.keys(STAGE_LABELS);
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export function JobProgress() {
-  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode } = useReconstruction();
+  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode, jobQuality } = useReconstruction();
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
@@ -52,7 +52,7 @@ export function JobProgress() {
             <div data-testid="elapsed" className="num mt-1 text-[56px] font-bold leading-none tracking-[-0.03em] sm:text-[64px]" aria-label={`Geçen süre ${fmt(elapsed)}`}>{fmt(elapsed)}</div>
           </div>
         </div>
-        <p className="mt-5 text-sm text-dim">Tahmini toplam süre yaklaşık 3 dakika</p>
+        <p className="mt-5 text-sm text-dim">{jobQuality === "fast" ? "Hızlı mod: tahmini süre yaklaşık 1 dakika" : "Yüksek kalite: tahmini süre yaklaşık 3 dakika"}</p>
         {inputMode && <p data-testid="input-mode" className="pill mt-4">Girdi: {MODE_LABELS[inputMode]}</p>}
         <p className="mt-4 text-help text-faint">Bu sayfayı kapatsanız bile iş sunucuda devam eder.</p>
       </div>

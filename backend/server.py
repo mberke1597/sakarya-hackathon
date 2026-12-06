@@ -28,13 +28,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
 os.environ.setdefault("WANDB_MODE", "disabled")
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 VERSION = "0.3"
 JOBS_DIR = os.path.expanduser(os.environ.get("JOBS_DIR", "~/nose_jobs"))
 QUALITY = os.environ.get("QUALITY", "high").strip().lower()      # high (default) | fast, see README_API.md
+# Per-job override (form field "quality"): fit iterations; "fast" also skips the nose refinement.
+QUALITY_ITERS = {"fast": (300, 450),
+                 "high": (int(os.environ.get("HQ_ITERS", "1000")), int(os.environ.get("HQ_GLOBAL_ITERS", "3000")))}
 WARM_LAYOUTS = [int(x) for x in os.environ.get("WARM_LAYOUTS", "5").replace(" ", "").split(",") if x]
 VIDEO_MODE = os.environ.get("VIDEO_MODE", "replace_profiles").strip()
 if VIDEO_MODE not in ("replace_profiles", "fill_missing"):
@@ -313,7 +316,12 @@ def _process(job_id):
 
     pipe._write_dummy_mica = _dummy_and_stage
     try:
-        r = pipe.run(img_dir, name)
+        q = job.get("_quality")
+        if q in QUALITY_ITERS:
+            it, git = QUALITY_ITERS[q]
+            r = pipe.run(img_dir, name, iters=it, global_iters=git)
+        else:
+            r = pipe.run(img_dir, name)
     finally:
         pipe._write_dummy_mica = orig_dummy
     tt = r["times"]
@@ -341,11 +349,16 @@ def _process(job_id):
         return r_
 
     ex.bake_texture = _bake_and_stage
+    orig_nose = ex.nose
+    if job.get("_quality") == "fast":
+        ex.nose = None                      # fast job: no nose refinement
+    meta_extra["quality"] = job.get("_quality") or QUALITY
     try:
         files = ex.export(r["tracking_dir"], r["preprocessed_dir"], out, meta_extra=meta_extra, view_names=view_names,
                           bottom_path=bottom_path)
     finally:
         ex.bake_texture = orig_bake
+        ex.nose = orig_nose
     # final meta: processing_seconds = queue pickup -> files written
     with open(files["meta"]) as fh:
         meta = json.load(fh)
@@ -500,7 +513,10 @@ def health():
 @app.post("/reconstruct")
 def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None), left_45: UploadFile = File(None),
                 right_profile: UploadFile = File(None), left_profile: UploadFile = File(None),
-                video: UploadFile = File(None), bottom: UploadFile = File(None)):
+                video: UploadFile = File(None), bottom: UploadFile = File(None), quality: str = Form(None)):
+    quality = (quality or "").strip().lower() or None
+    if quality is not None and quality not in QUALITY_ITERS:
+        raise HTTPException(422, "Geçersiz kalite: 'fast' ya da 'high' olmalı.")
     given = {"front": front, "right_45": right_45, "left_45": left_45,
              "right_profile": right_profile, "left_profile": left_profile, "video": video, "bottom": bottom}
     given = {k: f for k, f in given.items() if f is not None and getattr(f, "filename", None)}
@@ -518,9 +534,9 @@ def reconstruct(front: UploadFile = File(None), right_45: UploadFile = File(None
     uploads = {field: _save_upload(f, field, d) for field, f in given.items()}
     with LOCK:
         JOBS[job_id] = {"job_id": job_id, "status": "queued", "warnings": [], "created": time.time(),
-                        "_dir": d, "_uploads": uploads}
+                        "_dir": d, "_uploads": uploads, "_quality": quality}
     Q.put(job_id)
-    print(f"[server] job {job_id} queued: {sorted(uploads)} mode={_input_mode(uploads)}", flush=True)
+    print(f"[server] job {job_id} queued: {sorted(uploads)} mode={_input_mode(uploads)} quality={quality or QUALITY}", flush=True)
     return {"job_id": job_id, "status": "queued"}
 
 
