@@ -26,7 +26,7 @@ function healthView(h: HealthState): { tone: "ok" | "wait" | "bad"; text: string
 }
 
 export function UploadPage() {
-  const { files, setFiles, submit, status, mode, setMode } = useReconstruction();
+  const { files, setFiles, submit, status, mode, setMode, quality, setQuality } = useReconstruction();
   const nav = useNavigate();
   const health = useHealth();
   const hv = healthView(health);
@@ -96,10 +96,11 @@ export function UploadPage() {
     showPhotos && files.bottom ? "alttan" : "",
     showVideo && files.video ? "video" : "",
   ].filter(Boolean);
+  const qLabel = quality === "fast" ? "hızlı mod" : "yüksek kalite";
   const reason = !ready
     ? `${missing} zorunlu dosya eksik`
     : !healthReady ? hv.text
-    : `Hazır: ${sent.join(", ")} gönderilecek`;
+    : `Hazır: ${sent.join(", ")} gönderilecek (${qLabel})`;
 
   const selMode = MODES.find((m) => m.key === mode);
 
@@ -131,6 +132,23 @@ export function UploadPage() {
           ))}
         </div>
         {selMode && <p className="mt-2.5 text-help text-dim">{selMode.desc}</p>}
+      </section>
+
+      <section aria-labelledby="quality">
+        <h2 id="quality" className="mb-3 text-section font-semibold">Kalite</h2>
+        <div role="radiogroup" aria-label="Kalite modu" data-testid="quality-selector" className="seg w-full sm:w-fit">
+          {([["high", "Yüksek kalite"], ["fast", "Hızlı"]] as const).map(([k, t]) => (
+            <button key={k} type="button" role="radio" aria-checked={quality === k} data-testid={`quality-${k}`}
+              onClick={() => setQuality(k)} className="flex-1">
+              {t}
+            </button>
+          ))}
+        </div>
+        <p className="mt-2.5 text-help text-dim">
+          {quality === "high"
+            ? "En iyi benzerlik: uzun fit ve burun ince ayarı. Yaklaşık 3 dakika."
+            : "Canlı demo için: kısa fit, burun ince ayarı yok. Yaklaşık 1 dakika."}
+        </p>
       </section>
 
       {showPhotos && (
