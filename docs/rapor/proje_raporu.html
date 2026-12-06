@@ -4,106 +4,169 @@
 <meta charset="utf-8">
 <title>Nose Studio · Proje Raporu</title>
 <style>
-  @page { size: A4; margin: 18mm 18mm 20mm 18mm; }
-  :root { --ink:#16201f; --dim:#55605f; --line:#d5dbda; --accent:#0f8a78; --wash:#eef6f4; }
+  @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+  :root { --ink:#16201f; --dim:#55605f; --line:#d5dbda; --accent:#0f8a78; --wash:#eef6f4; --warn:#8a5200; --no:#a3261b; }
   * { box-sizing: border-box; }
-  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-size: 9.7pt; line-height: 1.45; margin: 0; }
-  header { border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
-  .kicker { font-size: 8.5pt; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); font-size: 9.6pt; line-height: 1.45; margin: 0; }
+  header { border-bottom: 2px solid var(--ink); padding-bottom: 10px; margin-bottom: 12px; }
+  .kicker { font-size: 8.3pt; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   h1 { font-size: 22pt; margin: 4px 0 2px; letter-spacing: -.01em; }
-  .sub { color: var(--dim); font-size: 10.5pt; }
-  .meta { display: flex; gap: 22px; margin-top: 8px; font-size: 8.8pt; color: var(--dim); }
+  .sub { color: var(--dim); font-size: 10.3pt; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 8px; font-size: 8.7pt; color: var(--dim); }
   .meta b { color: var(--ink); font-weight: 600; }
-  .bluf { background: var(--wash); border-left: 3px solid var(--accent); padding: 10px 14px; margin: 0 0 16px; }
-  .bluf p { margin: 0; }
+  .bluf { background: var(--wash); border-left: 3px solid var(--accent); padding: 9px 13px; margin: 0 0 12px; }
+  .bluf p { margin: 0 0 5px; } .bluf p:last-child { margin: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--ink); margin: 0 0 12px; break-inside: avoid; }
+  .kpis div { padding: 7px 9px; border-left: 1px solid var(--line); }
+  .kpis div:first-child { border-left: none; }
+  .kpis b { display: block; font-size: 15pt; letter-spacing: -.01em; }
+  .kpis span { font-size: 8pt; color: var(--dim); }
   h2 { break-after: avoid; font-size: 12pt; margin: 14px 0 5px; padding-top: 4px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; }
   h2 .n { font-family: Consolas, monospace; color: var(--accent); font-size: 10pt; }
-  h3 { font-size: 10.5pt; margin: 10px 0 3px; }
-  p { margin: 0 0 7px; }
-  ul, ol { margin: 0 0 8px; padding-left: 18px; }
+  h3 { break-after: avoid; font-size: 10.2pt; margin: 9px 0 3px; }
+  p { margin: 0 0 6px; }
+  ul, ol { margin: 0 0 7px; padding-left: 17px; }
   li { margin-bottom: 2px; }
-  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9pt; }
-  th { text-align: left; font-weight: 600; border-bottom: 1.5px solid var(--ink); padding: 4px 6px; }
-  td { border-bottom: 1px solid var(--line); padding: 3px 6px; vertical-align: top; }
+  table { width: 100%; border-collapse: collapse; margin: 5px 0 9px; font-size: 8.6pt; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { text-align: left; font-weight: 600; border-bottom: 1.5px solid var(--ink); padding: 4px 5px; vertical-align: bottom; }
+  td { border-bottom: 1px solid var(--line); padding: 3px 5px; vertical-align: top; }
+  td.c, th.c { text-align: center; white-space: nowrap; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .no { color: #a3261b; font-weight: 600; }
-  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f2f4f4; padding: 0 3px; border-radius: 2px; }
-  .flow { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; margin: 8px 0 10px; font-size: 8.4pt; }
-  .flow div { border: 1px solid var(--ink); border-left: none; padding: 6px 7px; min-height: 62px; }
+  tr.grp td { background: #f4f6f6; font-weight: 600; border-bottom: 1px solid var(--ink); }
+  .ok { color: var(--accent); font-weight: 700; }
+  .part { color: var(--warn); font-weight: 700; }
+  .no { color: var(--no); font-weight: 700; }
+  code { font-family: Consolas, monospace; font-size: 8.2pt; background: #f2f4f4; padding: 0 3px; border-radius: 2px; }
+  .flow { display: grid; grid-template-columns: repeat(6, 1fr); margin: 7px 0 9px; font-size: 8.2pt; break-inside: avoid; }
+  .flow div { border: 1px solid var(--ink); border-left: none; padding: 6px 7px; min-height: 58px; }
   .flow div:first-child { border-left: 1px solid var(--ink); }
-  .flow b { display: block; font-size: 8pt; font-family: Consolas, monospace; color: var(--accent); margin-bottom: 2px; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-  .note { font-size: 8.6pt; color: var(--dim); }
+  .flow b { display: block; font-size: 7.8pt; font-family: Consolas, monospace; color: var(--accent); margin-bottom: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .note { font-size: 8.3pt; color: var(--dim); }
+  .qa { break-inside: avoid; margin-bottom: 6px; }
+  .qa b { display: block; }
   .avoid { break-inside: avoid; }
-  footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 8.4pt; color: var(--dim); }
+  footer { margin-top: 14px; padding-top: 7px; border-top: 1px solid var(--line); font-size: 8.2pt; color: var(--dim); }
 </style>
 </head>
 <body>
 
 <header>
-  <div class="kicker">Marmara Bölgesi Yapay Zekâ Hackathonu · Fotoğraftan 3D Burun Simülasyonu · 5–6 Aralık 2026</div>
+  <div class="kicker">Marmara Bölgesi Yapay Zekâ Hackathonu · Pro Sicht · Fotoğraftan 3D Burun Simülasyonu · 5–6 Aralık 2026</div>
   <h1>Nose Studio: Proje Raporu</h1>
-  <div class="sub">Telefon fotoğraflarından dokulu, kişiye özgü 3D kafa; milimetre ve derece cinsinden burun düzenleme; öncesi/sonrası karşılaştırma</div>
+  <div class="sub">Telefon fotoğraflarından kişiye özgü, dokulu 3D kafa · milimetre ve derece cinsinden 12 burun aracı · aynı kamerayla öncesi / sonrası</div>
   <div class="meta">
     <span>Takım: <b>…</b></span>
     <span>Sürüm: <b>v1.0</b> (dal <code>ai-integration</code>)</span>
     <span>Kod: <b>github.com/mberke1597/sakarya-hackathon</b></span>
+    <span>Donanım: <b>RTX 4050 Laptop, 6 GB VRAM</b></span>
   </div>
 </header>
 
 <div class="bluf">
-  <p><b>Özet.</b> Nose Studio, 3–5 fotoğraftan (isteğe bağlı alttan fotoğraf ve baş çevirme videosuyla) yaklaşık 3 dakikada dokulu bir 3D kafa modeli üretir. Burun, 12 araçla gerçek ölçü birimlerinde düzenlenir ve ilk hâliyle farklı açılardan karşılaştırılır. Her şey yerel bir GPU'da, hazır açık modellerle çalışır; dış servise veri gönderilmez. Test üretiminde benzerliği öne almak için <b>yüksek kalite</b> modunu kullanıyoruz; sonuç kişi başı 10 dakika sınırının çok altında kalır.</p>
+  <p><b>Özet.</b> Nose Studio, yarışma raporundaki <b>19 fonksiyonel gereksinimin tamamını</b> (F1–F12 zorunlu, F13–F19 isteğe bağlı) ve <b>12 burun aracının tamamını</b> (6 temel + 6 ek) karşılar. Model kişinin kendi fotoğraflarından dokulanır; burun, FLAME şablonunun ortalama burnu değildir, fotoğraflara karşı ayrıca optimize edilir.</p>
+  <p>Kullanıcı her iş için kaliteyi arayüzden seçer: <b>Yüksek kalite</b> (yaklaşık 3 dk, en iyi benzerlik) ya da <b>Hızlı</b> (yaklaşık 1 dk). Benzerlik en büyük puan kalemi (40) olduğu için test üretiminde yüksek kaliteyi kullanıyoruz; her iki mod da yarışma sınırı olan 10 dakikanın çok altındadır.</p>
+  <p>Bu rapor, jüri değerlendirme ölçeğinin (Bölüm 9) ve fonksiyonel gereksinimlerin (Bölüm 5) her maddesini <b>nasıl</b> karşıladığımızı ve kanıtın nerede olduğunu madde madde gösterir. Kısmi kalan noktaları da açıkça yazdık.</p>
+</div>
+
+<div class="kpis">
+  <div><b>19 / 19</b><span>fonksiyonel gereksinim (F1–F19)</span></div>
+  <div><b>12 / 12</b><span>burun aracı, rapordaki aralıklarla</span></div>
+  <div><b>≈ 3 dk</b><span>yüksek kalite, kişi başına</span></div>
+  <div><b>≈ 1 dk</b><span>hızlı mod (ölçülen 51,4 s)</span></div>
+  <div><b>0</b><span>ücretli API · dış servise giden veri</span></div>
 </div>
 
 <h2><span class="n">01</span>Problem ve yaklaşım</h2>
-<p>Burun estetiği danışmalarında hasta, sonucu çoğunlukla iki boyutlu bir çizim ya da tek bir fotoğraf üzerinde görür. Amacımız, kişinin kendi yüzünden üretilmiş ve her açıdan döndürülebilen bir modelde değişikliği <b>ölçülebilir</b> biçimde göstermekti: kaydırıcıdaki 2 mm, modelde gerçekten 2 mm'dir.</p>
-<p>Sıfırdan model eğitmek yerine güçlü bir hazır yığın seçtik: <b>Pixel3DMM</b> ağ tahminleriyle <b>FLAME</b> parametrik kafa modeline çok görüntülü fit. FLAME'in sabit topolojisi sayesinde burun bölgelerini bir kez tanımlayıp her kişide aynı araçları kullanabiliyoruz. Mühendislik çabamızı kişiye benzerlik (burun rafinesi, doku), girdi dayanıklılığı (otomatik açı algılama) ve düzenleme/karşılaştırma deneyimine yönelttik.</p>
+<p>Burun estetiği danışmalarında sonuç bugün çoğunlukla fotoğraf üzerinde 2D rötuşla anlatılır; bu, profili, hacmi ve alttan görünümü göstermez. Amacımız, kişinin kendi yüzünden üretilmiş, her açıdan döndürülebilen bir modelde değişikliği <b>ölçülebilir</b> biçimde göstermekti: kaydırıcıdaki 2 mm, modelde gerçekten 2 mm'dir.</p>
+<p>Sıfırdan model eğitmek yerine güçlü bir hazır yığın seçtik: <b>Pixel3DMM</b> ağlarının piksel başına normal ve UV tahminleriyle <b>FLAME</b> parametrik kafa modeline çok görüntülü fit. FLAME'in sabit topolojisi burun bölgelerini bir kez tanımlayıp her kişide aynı araçları kullanmamızı sağlar. Hazır modellerin üzerine kendi katkılarımızı ekledik: kişiye özgü burun rafinesi, fotoğraflardan çok bantlı doku, otomatik açı atama, 12 ölçülü araç ve eksiksiz bir karşılaştırma ekranı.</p>
 
 <h2><span class="n">02</span>Mimari</h2>
-<div class="flow avoid">
-  <div><b>P1</b>Doğrulama ve otomatik açı ataması (MediaPipe); videodan kare seçimi</div>
-  <div><b>P2</b>Kırpma, landmark ve yüz ayrıştırma (PIPNet, facer)</div>
-  <div><b>P3</b>Pixel3DMM normal/UV tahmini + FLAME çok görüntülü fit</div>
-  <div><b>P4</b>Burun bölgesine özel ince ayar (nose refine)</div>
-  <div><b>P5</b>Fotoğraflardan çok bantlı doku bake (nvdiffrast)</div>
-  <div><b>P6</b><code>model.glb</code>, <code>regions.json</code>, <code>meta.json</code></div>
+<div class="flow">
+  <div><b>P1 · Doğrulama</b>MediaPipe ile yüz, poz, bulanıklık, ışık; açıya göre otomatik alan ataması; videodan kare seçimi</div>
+  <div><b>P2 · Ön işleme</b>Kırpma, landmark (PIPNet), yüz ayrıştırma (facer)</div>
+  <div><b>P3 · Fit</b>Pixel3DMM normal / UV tahmini + FLAME çok görüntülü optimizasyon</div>
+  <div><b>P4 · Burun rafinesi</b>Silüet ve normal kaybıyla yalnız burna köşe ofsetleri (nvdiffrast)</div>
+  <div><b>P5 · Doku</b>2048² UV dokusu; görünürlük ağırlıklı, çok bantlı harmanlama</div>
+  <div><b>P6 · Çıktı</b><code>model.glb</code>, <code>regions.json</code>, <code>meta.json</code></div>
 </div>
 <div class="two">
   <div>
-    <h3>Backend</h3>
+    <h3>Backend (Python, FastAPI, PyTorch)</h3>
     <ul>
-      <li>FastAPI; modeller açılışta GPU'ya bir kez yüklenir ve ısınma işi çalışır. İş başına yalnızca fit ve doku maliyeti kalır.</li>
-      <li>İş kuyruğu, aşama bazlı durum (<code>stage</code>), zaman aşımı ve uyarılar. Uyarılar işi durdurmaz.</li>
-      <li>Alttan fotoğraf PnP ile kameraya oturtulur; yalnızca burun altı dokusuna katkı verir. Hizalama güvenilmezse atlanır ve uyarı verilir.</li>
+      <li>Modeller açılışta GPU'ya bir kez yüklenir ve bir ısınma işi çalışır; iş başına yalnızca fit ve doku maliyeti kalır.</li>
+      <li>İş kuyruğu, aşama bazlı durum (<code>stage</code>), zaman aşımı (540 s) ve uyarı listesi. Uyarılar işi durdurmaz.</li>
+      <li>İş başına kalite: <code>quality=high</code> (1000 + 3000 iterasyon + burun rafinesi) ya da <code>fast</code> (300 + 450).</li>
     </ul>
   </div>
   <div>
-    <h3>Frontend</h3>
+    <h3>Frontend (React 19, TypeScript, three.js)</h3>
     <ul>
-      <li>React 19, Vite, TypeScript, three.js / React Three Fiber.</li>
-      <li>Deformasyon tarayıcıda çalışır (<code>deformCore.ts</code>); her araç ağırlıklı köşe grubunu öteler, döndürür ya da genişletir.</li>
-      <li>Karşılaştırma ekranı: yan yana ve perde görünüm, senkron kamera, ölçümler, mm cinsinden fark ısı haritası, 6 açılı pafta.</li>
+      <li>Deformasyon tarayıcıda, sunucudaki referans formülün (<code>regions.py apply_tool</code>) birebir portuyla çalışır: kaydırıcı anında tepki verir.</li>
+      <li>Ekranlar: yükleme → işleniyor → düzenleme → karşılaştırma. 390 px genişliğe kadar mobil uyumlu.</li>
     </ul>
   </div>
 </div>
 
-<h2><span class="n">03</span>Gereksinimlerin karşılanması</h2>
-<table class="avoid">
-  <tr><th>Kod</th><th>Gereksinim</th><th>Nasıl karşılandı</th></tr>
-  <tr><td>F1, F2</td><td>Fotoğraf yükleme ve doğrulama</td><td>Üç zorunlu açı; toplu seçim/sürükleme; açılar sunucuda otomatik algılanıp düzeltilir; anlaşılır uyarılar</td></tr>
-  <tr><td>F3, F4</td><td>Kişiye özgü dokulu 3D model</td><td>FLAME fit + burun rafinesi; ten dokusu yalnızca kişinin fotoğraflarından</td></tr>
-  <tr><td>F5, F7, F10</td><td>Görüntüleme</td><td>Serbest döndürme; ön, ±45°, ±90°, alt hazır görünümler; araç seçilince ilgili kameraya geçiş</td></tr>
-  <tr><td>F6, F11, F14</td><td>Burun araçları</td><td>6 temel + 6 ek araç (tablo 04), geri al, sıfırla</td></tr>
-  <tr><td>F8, F9</td><td>Öncesi/sonrası</td><td>Yan yana ve perde karşılaştırma, kameralar senkron</td></tr>
-  <tr><td>F12</td><td>Dışa aktarma</td><td>Dokulu GLB + değişiklik JSON'u (<code>burun-degisiklikler.json</code>)</td></tr>
-  <tr><td>F13</td><td>Video girdisi</td><td>Fotoğraf + video ya da yalnız video; videodan otomatik açı seçimi</td></tr>
-  <tr><td>F15–F17</td><td>Ölçüm, fark haritası, pafta</td><td>Nazofrontal/nazolabial açı, uç çıkıklığı, burun uzunluğu; ısı haritası; 6 açılı PNG/PDF pafta</td></tr>
-  <tr><td>F18, F19</td><td>Süre göstergesi, mobil</td><td>Aşama aşama ilerleme ve geçen süre; 390 px genişliğe kadar uyumlu arayüz</td></tr>
+<h2><span class="n">03</span>Jüri değerlendirme ölçeği: madde madde</h2>
+<p>Bölüm 9.1 ve 9.3'teki her madde için ne yaptığımız ve jürinin nereye bakabileceği.</p>
+<table>
+  <thead><tr><th style="width:17%">Madde</th><th style="width:7%" class="c">Durum</th><th>Nasıl karşıladık</th><th style="width:17%">Kanıt / nerede</th></tr></thead>
+  <tr class="grp"><td colspan="4">A · Benzerlik ve gerçekçilik (40 puan)</td></tr>
+  <tr><td>A1 Genel benzerlik, tanınırlık</td><td class="c ok">✓</td><td>3–5 fotoğrafın hepsi aynı anda FLAME'e oturtulur; tek görüntüden tahmin değildir. Kimlik şekli tüm görüntülerden ortak çözülür; ifade ve göz kapakları ön fotoğraftan alınır.</td><td><code>warm_pipeline.py</code>, test modelleri</td></tr>
+  <tr><td>A2 Ten dokusu gerçekçiliği</td><td class="c ok">✓</td><td>Doku yalnız kişinin kendi fotoğraflarından gelir; FLAME'in hazır dokusu kullanılmaz. 2048² UV; her görüntü görünürlük × bakış açısı × yüz ayrıştırma maskesiyle ağırlıklanır, ön fotoğrafa renk-eşlenir ve çok bantlı harmanlanır, böylece dikiş izi kalmaz. Gözler yalnız ön fotoğraftan alınır; kıyafet, arka plan ve gözlük pikselleri maskelenir.</td><td><code>export.py</code></td></tr>
+  <tr><td>A3 Burun profil uyumu (±90°)</td><td class="c ok">✓</td><td>Genel fit sonrası <b>burun rafinesi</b>: yalnız burun bölgesine köşe ofsetleri, render edilen silüetin yüz ayrıştırma maskesine (profil ve yarı profil görüntülerde sırt, uç ve kolumella çizgisi) ve normallerin Pixel3DMM tahminine oturması için optimize edilir.</td><td><code>nose_refine.py</code></td></tr>
+  <tr><td>A4 Burun ön ve alt görünüm uyumu</td><td class="c part">Kısmi</td><td>Önden genişlik ve kanatlar ön ve 45° görüntülerdeki normal kaybıyla ayarlanır. İsteğe bağlı alttan fotoğraf PnP ile hizalanıp burun altı dokusuna katılır; bazı gerçek çekimlerde hizalama güvenilir bulunmadığında bu fotoğraf atlanır.</td><td><code>bottom_view.py</code>, Bölüm 12</td></tr>
+  <tr><td>A5 Model bütünlüğü</td><td class="c ok">✓</td><td>FLAME sabit topolojisi: delik, kırık ya da kendi içine geçme yoktur. Burun rafinesi Laplacian düzgünleştirme ve büyüklük cezasıyla sınırlıdır; dudak, göz ve göz küreleri sabit tutulur. Görülmeyen bölgeler kişinin saç ve ten rengiyle doldurulur.</td><td><code>nose_refine.py</code>, <code>export.py</code></td></tr>
+  <tr class="grp"><td colspan="4">B · Burun düzenleme araçları (30 puan)</td></tr>
+  <tr><td>6 temel araç (24)</td><td class="c ok">✓</td><td>Sırt kemeri, uç çıkıklığı, uç kalkıklığı, uç genişliği, kanat tabanı genişliği, sırt genişliği. Her biri rapordaki aralık ve birimle (mm / derece); değer kaydırıcının yanında anlık görünür.</td><td>Bölüm 05</td></tr>
+  <tr><td>Birim tutarlılığı</td><td class="c ok">✓</td><td>Her aracın kontrol köşesinin ağırlığı tam 1; model metre biriminde, <code>scale_to_mm = 1000</code>. Kaydırıcıdaki değer o noktada gerçekten o kadar mm / derecedir.</td><td><code>regions.py</code>, <code>deformCore.ts</code></td></tr>
+  <tr><td>Yumuşak geçiş, simetri, anatomi</td><td class="c ok">✓</td><td>Ağırlıklar smoothstep ile bölge kenarında sıfıra iner; basamak ve yırtılma olmaz. Ağırlıklar ayna simetriktir (eğrilik düzeltme kuralda belirtildiği gibi hariç). Aralık sonunda da makul bir burun kalır; doku UV'ye bağlı olduğu için renk bozulmaz.</td><td><code>regions.py</code></td></tr>
+  <tr><td>6 ek araç (6)</td><td class="c ok">✓</td><td>Burun kökü, burun uzunluğu, delikler arası köprü, kanat açıklığı, eğrilik düzeltme (%), uç üstü çukurluğu.</td><td>Bölüm 05</td></tr>
+  <tr class="grp"><td colspan="4">C · Öncesi / sonrası karşılaştırma (20 puan)</td></tr>
+  <tr><td>6 standart görünüm</td><td class="c ok">✓</td><td>Ön, ±45°, ±90° ve alt; tek tık. Model yüz noktalarına göre dik ve karşıya bakacak biçimde hizalıdır.</td><td>Düzenleme ve karşılaştırma ekranı</td></tr>
+  <tr><td>Yan yana ve perde</td><td class="c ok">✓</td><td>İki tuval aynı kamerayla senkron döner. Perde görünümünde çizgi sürüklendikçe öncesi ile sonrası arasında geçilir. Öncesi ve sonrası her zaman etiketlidir.</td><td><code>features/compare/</code></td></tr>
+  <tr><td>Araca göre görünüm geçişi</td><td class="c ok">✓</td><td>Araç seçildiği anda kamera aracın referans görünümüne döner (örneğin kemer → profil, kanat tabanı → alt).</td><td><code>ModelViewer.tsx</code></td></tr>
+  <tr><td>Ölçüm çizgileri</td><td class="c ok">✓</td><td>8 ölçüm, öncesi ve sonrası değeriyle: nazofrontal açı, nazolabial açı, uç çıkıklığı (Goode), burun uzunluğu, kanat tabanı, kanat, uç ve sırt genişlikleri.</td><td><code>measurements.ts</code></td></tr>
+  <tr><td>Fark haritası</td><td class="c ok">✓</td><td>Köşe başına |sonrası − öncesi| mm cinsinden renkle; ölçek en az 2 mm, lejantlı.</td><td><code>heatmap.ts</code></td></tr>
+  <tr><td>Pafta</td><td class="c ok">✓</td><td>6 görünümün öncesi / sonrası tek sayfada; PNG ve PDF.</td><td><code>sheet.ts</code></td></tr>
+  <tr class="grp"><td colspan="4">D · Sunum ve teknik derinlik (10 puan)</td></tr>
+  <tr><td>Anlatım, gerekçe</td><td class="c ok">✓</td><td>7 slaytlık sunum ve bu rapor; her bileşenin neden seçildiği (Bölüm 01, 13).</td><td>Sunum.pdf</td></tr>
+  <tr><td>Lisans beyanı</td><td class="c ok">✓</td><td>Her model ve kütüphanenin lisansı; ticari olmayanlar ayrıca işaretli.</td><td>Bölüm 09, README</td></tr>
+  <tr><td>Sınırlar açıkça</td><td class="c ok">✓</td><td>Eksik ve kısmi noktalar yazılıdır.</td><td>Bölüm 12</td></tr>
+  <tr><td>Demo akıcılığı</td><td class="c ok">✓</td><td>Canlı demo hızlı modda yaklaşık 1 dakikada model üretir; sunucu açık kalır, modeller önceden yüklüdür. Yedek olarak ekran kaydı.</td><td>Canlı</td></tr>
 </table>
 
-<h2><span class="n">04</span>Burun araçları</h2>
+<h2><span class="n">04</span>Fonksiyonel gereksinimler F1–F19</h2>
+<table>
+  <thead><tr><th style="width:5%">Kod</th><th style="width:9%">Öncelik</th><th style="width:7%" class="c">Durum</th><th>Uygulama</th></tr></thead>
+  <tr><td>F1</td><td>Must</td><td class="c ok">✓</td><td>Ön, sağ çapraz ve sol çapraz için ayrı, etiketli alanlar. Toplu seçim ya da sürükle-bırak; fotoğraflar yanlış alana konsa bile baş açısı (yaw / pitch) ölçülüp doğru alana <b>otomatik</b> atanır.</td></tr>
+  <tr><td>F2</td><td>Must</td><td class="c ok">✓</td><td>Teknik olmayan dilde uyarılar: yüz bulunamadı, yüz küçük, bulanık (Laplacian varyansı), karanlık ya da aşırı parlak, yanlış poz, eksik zorunlu fotoğraf. Yalnız gerçekten engelleyici durumlar (örneğin hiçbir fotoğrafta yüz yok) işi durdurur.</td></tr>
+  <tr><td>F3</td><td>Must</td><td class="c ok">✓</td><td>Çok görüntülü FLAME fit + burun rafinesi: burun kişinin kendi burnudur, şablonun ortalaması değil.</td></tr>
+  <tr><td>F4</td><td>Must</td><td class="c ok">✓</td><td>Fotoğraflardan 2048² UV dokusu (Bölüm 03, A2).</td></tr>
+  <tr><td>F5</td><td>Must</td><td class="c ok">✓</td><td>Fare ve dokunmayla döndürme; tekerlek ve iki parmakla yakınlaştırma.</td></tr>
+  <tr><td>F6</td><td>Must</td><td class="c ok">✓</td><td>6 temel araç kaydırıcıyla; değer mm ya da derece olarak anlık görünür.</td></tr>
+  <tr><td>F7</td><td>Must</td><td class="c ok">✓</td><td>Araç seçilince kamera referans görünümüne geçer; ikinci referans görünüm (örneğin alt) de tanımlıdır.</td></tr>
+  <tr><td>F8</td><td>Must</td><td class="c ok">✓</td><td>Yan yana, aynı kamerayla senkron.</td></tr>
+  <tr><td>F9</td><td>Must</td><td class="c ok">✓</td><td>Kaydırmalı perde karşılaştırması.</td></tr>
+  <tr><td>F10</td><td>Must</td><td class="c ok">✓</td><td>6 standart görünüm tek tık.</td></tr>
+  <tr><td>F11</td><td>Must</td><td class="c ok">✓</td><td>Geri al (değişiklik geçmişi), araç başına ve tümden sıfırla.</td></tr>
+  <tr><td>F12</td><td>Must</td><td class="c ok">✓</td><td>Düzenlenmemiş, dokulu model (<code>burun-orijinal.glb</code>) + değişiklik JSON'u (<code>burun-degisiklikler.json</code>: araç, birim, değer, ölçümler). Ek olarak düzenlenmiş GLB.</td></tr>
+  <tr><td>F13</td><td>Nice</td><td class="c ok">✓</td><td>Fotoğraf + video ya da yalnız video. Videodan, fotoğrafların bıraktığı açı boşluklarını dolduran en keskin ve dik kareler seçilir.</td></tr>
+  <tr><td>F14</td><td>Nice</td><td class="c ok">✓</td><td>6 ek burun aracı.</td></tr>
+  <tr><td>F15</td><td>Nice</td><td class="c ok">✓</td><td>Alın–burun açısı, burun–dudak açısı, uç çıkıklığı, burun uzunluğu ve 4 genişlik; öncesi / sonrası.</td></tr>
+  <tr><td>F16</td><td>Nice</td><td class="c ok">✓</td><td>mm cinsinden renkli fark haritası.</td></tr>
+  <tr><td>F17</td><td>Nice</td><td class="c ok">✓</td><td>6 görünüm öncesi / sonrası tek sayfa PNG ve PDF.</td></tr>
+  <tr><td>F18</td><td>Nice</td><td class="c ok">✓</td><td>İşlerken aşama aşama ilerleme, geçen süre ve seçilen moda göre tahmini süre; bitince "Model N sn'de hazırlandı".</td></tr>
+  <tr><td>F19</td><td>Nice</td><td class="c ok">✓</td><td>390 px genişliğe kadar duyarlı arayüz; dokunmatik kontroller.</td></tr>
+</table>
+
+<h2><span class="n">05</span>Burun araçları</h2>
+<p>Raporun Bölüm 6 tablosundaki 12 aracın tamamı aynı aralık ve referans görünümlerle uygulandı.</p>
 <table class="avoid">
-  <tr><th>Araç</th><th>İşlem</th><th class="num">Aralık</th><th>Kamera</th><th>Tür</th></tr>
+  <thead><tr><th>Araç</th><th>İşlem</th><th class="num">Aralık</th><th>Referans görünüm</th><th>Seviye</th></tr></thead>
   <tr><td>Burun sırtı kemeri</td><td>öteleme</td><td class="num">−4 … +2 mm</td><td>sağ profil</td><td>temel</td></tr>
   <tr><td>Burun ucu çıkıklığı</td><td>öteleme</td><td class="num">−4 … +4 mm</td><td>sağ profil, alt</td><td>temel</td></tr>
   <tr><td>Burun ucu kalkıklığı</td><td>döndürme</td><td class="num">−15 … +15°</td><td>sağ profil</td><td>temel</td></tr>
@@ -114,65 +177,111 @@
   <tr><td>Burun uzunluğu</td><td>öteleme</td><td class="num">−5 … +5 mm</td><td>sağ profil</td><td>ek</td></tr>
   <tr><td>Delikler arası köprü</td><td>öteleme</td><td class="num">−3 … +3 mm</td><td>sağ profil, alt</td><td>ek</td></tr>
   <tr><td>Kanat açıklığı</td><td>genişletme</td><td class="num">−2 … +2 mm</td><td>alt, ön</td><td>ek</td></tr>
-  <tr><td>Eğrilik düzeltme</td><td>yerinden oynatma</td><td class="num">0 … 100 %</td><td>ön</td><td>ek</td></tr>
+  <tr><td>Eğrilik düzeltme</td><td>orta çizgiye taşıma</td><td class="num">0 … 100 %</td><td>ön</td><td>ek</td></tr>
   <tr><td>Uç üstü çukurluğu</td><td>öteleme</td><td class="num">−2 … +2 mm</td><td>sağ profil, sağ 45°</td><td>ek</td></tr>
 </table>
-
-<h2><span class="n">05</span>Kaliteye yönelik çalışmalar</h2>
-<p>Benzerlik puanın en büyük kalemi olduğu için iyileştirmeleri tek bir gönüllünün fotoğrafları üzerinde, her sürümü öncekiyle aynı açılardan karşılaştırarak yaptık (altı ara sürüm).</p>
-<ul>
-  <li><b>Yüksek kalite ön ayarı.</b> Fit 1000 + 3000 iterasyon ve burun rafinesi. Hızlı moda (300 + 450) göre burun profili ve uç çıkıklığı fotoğraflara belirgin biçimde daha iyi oturuyor.</li>
-  <li><b>Burun rafinesi.</b> Genel fit sonrasında yalnızca burun bölgesine ek optimizasyon uygulanır; yüzün geri kalanı korunur.</li>
-  <li><b>Doku.</b> Çok bantlı karıştırma; görüş açısına göre ağırlıklandırma; göz bölgesindeki bozulmalar giderildi. Alttan fotoğraf, hizalanabildiğinde burun altını netleştirir.</li>
-  <li><b>Girdi dayanıklılığı.</b> Fotoğraflar yanlış alana konsa bile baş açıları (yaw/pitch) ölçülüp doğru alana atanır. Uyarılar işi durdurmaz; yalnızca yüz bulunamaması gibi kritik durumlar durdurur.</li>
-</ul>
-
-<h2><span class="n">06</span>Donanım ve performans</h2>
-<div class="two avoid">
-  <table>
-    <tr><th>Bileşen</th><th>Değer</th></tr>
-    <tr><td>GPU</td><td>RTX 4050 Laptop, 6 GB VRAM</td></tr>
-    <tr><td>Ortam</td><td>Windows 11 + WSL2 Ubuntu, CUDA 11.8, PyTorch 2.7.1</td></tr>
-    <tr><td>Tepe VRAM</td><td>yaklaşık 3,9 GB</td></tr>
-    <tr><td>Açılış (model yükleme + ısınma)</td><td>yaklaşık 2–5 dk, yalnızca bir kez</td></tr>
-  </table>
-  <table>
-    <tr><th>Mod</th><th class="num">Süre / kişi</th></tr>
-    <tr><td>Yüksek kalite (varsayılan, testte kullanılan)</td><td class="num">≈ 171 s</td></tr>
-    <tr><td>Hızlı (<code>QUALITY=fast</code>)</td><td class="num">51,4 s</td></tr>
-    <tr><td>Yarışma sınırı</td><td class="num">600 s</td></tr>
-  </table>
-</div>
-<p class="note">Süreler, 5 fotoğraflık bir girdi için yükleme sonrasından modelin hazır olmasına kadar ölçülmüştür.</p>
-
-<h2><span class="n">07</span>Modeller ve lisanslar</h2>
-<p>Yalnızca hazır, önceden eğitilmiş açık modeller kullanıldı; model eğitimi ya da ücretli 3D üretim API'si yok. <span class="no">HAYIR</span> işaretli bileşenler ticari kullanıma kapalıdır; proje bu nedenle araştırma ve yarışma amaçlıdır.</p>
+<h3>Araç davranış kuralları (rapor 6.3) nasıl sağlandı</h3>
 <table class="avoid">
-  <tr><th>Bileşen</th><th>Kullanım</th><th>Lisans</th><th>Ticari</th></tr>
-  <tr><td>Pixel3DMM</td><td>Normal/UV tahmini, FLAME fit</td><td>CC BY-NC 4.0</td><td class="no">HAYIR</td></tr>
+  <thead><tr><th style="width:36%">Kural</th><th>Uygulama</th></tr></thead>
+  <tr><td>Değişiklik kenara doğru yumuşakça azalır; basamak, yırtılma, delik yok</td><td>Her aracın ağırlığı smoothstep ile bölge kenarında sıfıra iner ve bölge dışında tam sıfırdır. Köşeler yalnızca taşınır, topoloji değişmez; UV dikişlerindeki kopya köşeler aynı ağırlığı alır.</td></tr>
+  <tr><td>Kaydırıcıdaki değer modelde gerçekten o kadar mm / derece</td><td>Kontrol köşesinin ağırlığı 1, model metre biriminde, ölçek 1000. Tarayıcıdaki formül sunucudaki referans uygulamanın birebir portudur; ölçüm çizgileri aynı değişikliği bağımsız olarak mm ile gösterir.</td></tr>
+  <tr><td>Simetrik araçlar iki tarafı eşit etkiler</td><td>Ağırlıklar ayna simetrik; genişlik araçları orta çizgiye göre iki tarafı eşit ve zıt yönde taşır. Eğrilik düzeltme kuralda belirtildiği gibi istisnadır.</td></tr>
+  <tr><td>Aralık sonunda makul burun; doku ve renk bozulmaz</td><td>Aralıklar rapordaki önerilerle aynıdır. Doku UV'ye bağlı olduğundan geometri değişse de renk yerinde kalır; normaller yeniden hesaplanır.</td></tr>
+</table>
+
+<h2><span class="n">06</span>Benzerlik için yaptıklarımız</h2>
+<p>Raporun "Dikkat" kutusu, tek görüntüden şablon tahmininin burnu ortalamaya çektiğini söyler. Bunu üç katmanda çözdük:</p>
+<ol>
+  <li><b>Çok görüntülü fit.</b> Kimlik şekli tek fotoğraftan değil, 3–5 fotoğrafın (ve varsa videodan seçilen karelerin) hepsinden ortak çözülür. Pixel3DMM'in piksel başına normal ve UV tahminleri her görüntüde yoğun bir hedef verir.</li>
+  <li><b>Kişiye özgü burun.</b> FLAME'in şekil uzayı burnu sınırlı ifade eder. Bu yüzden fit sonrasında burna, tüm görüntülerde ortak tek bir köşe ofset alanı çözüyoruz: profil görüntülerinde silüet (sırt, uç, kolumella), ön ve 45° görüntülerde normal uyumu (kanatlar, uç lobülü). Laplacian ceza mesh'in ayrıntısını korur.</li>
+  <li><b>Doku.</b> Ten, kaş, göz ve dudak yalnız kişinin fotoğraflarından gelir. Bakış açısına göre ağırlık, renk eşleme ve çok bantlı harmanlama dikiş izini önler; gözler yalnız ön fotoğraftan alınır.</li>
+</ol>
+<p>Ayarları, aynı gönüllünün fotoğraflarıyla altı ara sürümü aynı açılardan yan yana karşılaştırarak seçtik. Burun silüet hatası hızlı modda 0,0290 iken daha uzun fit denemelerinde 0,0261 (800 + 2000 iterasyon) ve 0,0253 (1500 + 5000) oldu; yani daha uzun fit burnu %10–13 daha iyi oturtuyor. Yüksek kalite modunu (1000 + 3000 + burun rafinesi) bu yüzden varsayılan yaptık.</p>
+
+<h2><span class="n">07</span>Bonuslar</h2>
+<table class="avoid">
+  <thead><tr><th>Bonus</th><th class="num">Puan</th><th>Durumumuz</th></tr></thead>
+  <tr><td>Hız &lt; 1 dk</td><td class="num">+20</td><td>Hızlı modda mümkün (51,4 s ölçüldü). Benzerliği öne aldığımız için test üretiminde yüksek kaliteyi seçtik.</td></tr>
+  <tr><td>Hız &lt; 3 dk</td><td class="num">+10</td><td>Yüksek kalite: sunucuda 162–174 s ölçüldü.</td></tr>
+  <tr><td>Hız &lt; 5 dk</td><td class="num">+5</td><td>Her iki modda güvenle sağlanır.</td></tr>
+  <tr><td>Video</td><td class="num">+5</td><td>"Fotoğraf + video" modu: video fotoğraflara ek açılar sağlar (F13).</td></tr>
+  <tr><td>Kişi 2 ve Kişi 3</td><td class="num">+5 / kişi</td><td>Her biri yaklaşık 3 dakikada; 10 dakika sınırının çok altında.</td></tr>
+</table>
+
+<h2><span class="n">08</span>Kurallara uyum (rapor 10.3)</h2>
+<table class="avoid">
+  <thead><tr><th style="width:40%">Kural</th><th style="width:7%" class="c">Durum</th><th>Açıklama</th></tr></thead>
+  <tr><td>Hazır, önceden eğitilmiş açık modeller; lisans sunumda</td><td class="c ok">✓</td><td>Yalnız açık modeller; lisanslar sunumda, README'de ve Bölüm 09'da.</td></tr>
+  <tr><td>Ticari kullanıma kapalı olanlar README'de işaretli</td><td class="c ok">✓</td><td>README'deki lisans tablosunda "Ticari kullanım: HAYIR" sütunu.</td></tr>
+  <tr><td>Ücretli, kapalı 3D üretim / rekonstrüksiyon API'si yok</td><td class="c ok">✓</td><td>Tüm çıkarım yerel GPU'da; dış servise istek yok.</td></tr>
+  <tr><td>Çekirdek akış yarışma süresince yazıldı</td><td class="c ok">✓</td><td>Depodaki ilk commit 5 Aralık 19:56; boru hattı orkestrasyonu, burun rafinesi, doku, araçlar ve arayüz etkinlikte yazıldı.</td></tr>
+  <tr><td>Donanım beyanı</td><td class="c ok">✓</td><td>RTX 4050 Laptop, 6 GB VRAM (Bölüm 10).</td></tr>
+  <tr><td>Başkasının işi kendi işi gibi sunulmaz</td><td class="c ok">✓</td><td>Kullanılan her model ve kütüphane kaynakçada ve lisans tablosunda adıyla anılır.</td></tr>
+  <tr><td>Kod dondurma ve sürüm etiketi</td><td class="c ok">✓</td><td>12.30'da <code>v1.0</code> etiketi; test üretimi bu sürümle yapılır.</td></tr>
+</table>
+
+<h2><span class="n">09</span>Modeller ve lisanslar</h2>
+<p>Model eğitimi yapılmadı. <span class="no">HAYIR</span> işaretli bileşenler ticari kullanıma kapalıdır; proje bu nedenle araştırma ve yarışma amaçlıdır.</p>
+<table class="avoid">
+  <thead><tr><th>Bileşen</th><th>Kullanım</th><th>Lisans</th><th>Ticari</th></tr></thead>
+  <tr><td>Pixel3DMM</td><td>Normal / UV tahmini, FLAME fit</td><td>CC BY-NC 4.0</td><td class="no">HAYIR</td></tr>
   <tr><td>FLAME 2020 / 2023</td><td>Parametrik kafa modeli (kişi başı indirilir, depoda yok)</td><td>MPI araştırma lisansı</td><td class="no">HAYIR</td></tr>
-  <tr><td>MICA</td><td>Yalnızca şablon dosyaları; kimlik dalı kapalı</td><td>MPI, ticari olmayan</td><td class="no">HAYIR</td></tr>
-  <tr><td>nvdiffrast</td><td>Doku bake</td><td>NVIDIA Source Code License</td><td class="no">HAYIR</td></tr>
+  <tr><td>MICA</td><td>Yalnız şablon dosyaları; kimlik dalı kapalı</td><td>MPI, ticari olmayan</td><td class="no">HAYIR</td></tr>
+  <tr><td>nvdiffrast</td><td>Doku bake, burun rafinesi render'ı</td><td>NVIDIA Source Code License</td><td class="no">HAYIR</td></tr>
   <tr><td>PyTorch3D, PyTorch</td><td>Rasterizasyon, çıkarım</td><td>BSD</td><td>Evet</td></tr>
   <tr><td>PIPNet, facer (kod)</td><td>Landmark, yüz ayrıştırma</td><td>MIT</td><td>Evet*</td></tr>
   <tr><td>MediaPipe Face Landmarker</td><td>Doğrulama, açı tahmini</td><td>Apache-2.0</td><td>Evet</td></tr>
   <tr><td>FastAPI, React, three.js, Vite</td><td>Sunucu ve arayüz</td><td>MIT</td><td>Evet</td></tr>
 </table>
-<p class="note">* facer'ın indirilen FaRL tabanlı ağırlıklarının lisansı ayrıca doğrulanmadı. Lisansların ayrıntılı kaynakları README'dedir.</p>
+<p class="note">* facer'ın indirilen FaRL tabanlı ağırlıklarının lisansı ayrıca doğrulanmadı. Rapor "FLAME 2023 Open"ı (CC BY-4.0) önerir; Pixel3DMM yığını MPI lisanslı FLAME 2020 / 2023 dosyalarını beklediği için FLAME'i ticari izinli saymıyoruz.</p>
 
-<h2><span class="n">08</span>Sınırlamalar</h2>
+<h2><span class="n">10</span>Donanım ve performans</h2>
+<div class="two avoid">
+  <table>
+    <thead><tr><th>Bileşen</th><th>Değer</th></tr></thead>
+    <tr><td>GPU</td><td>RTX 4050 Laptop, 6 GB VRAM</td></tr>
+    <tr><td>Ortam</td><td>Windows 11 + WSL2 Ubuntu, CUDA 11.8, PyTorch 2.7.1</td></tr>
+    <tr><td>Tepe VRAM</td><td>yaklaşık 3,9 GB</td></tr>
+    <tr><td>Açılış</td><td>model yükleme ≈ 40 s + ısınma ≈ 55 s, yalnız bir kez</td></tr>
+  </table>
+  <table>
+    <thead><tr><th>Mod</th><th class="num">Süre / kişi</th></tr></thead>
+    <tr><td>Yüksek kalite (testte kullanılan)</td><td class="num">162–174 s</td></tr>
+    <tr><td>Hızlı (canlı demo)</td><td class="num">51,4 s</td></tr>
+    <tr><td>Yarışma sınırı</td><td class="num">600 s</td></tr>
+  </table>
+</div>
+<p class="note">Süreler 5 fotoğraflık girdi için, yükleme bittikten model hazır olana kadar ölçüldü. En çok süre FLAME fit adımında (P3) harcanır.</p>
+
+<h2><span class="n">11</span>Gizlilik, KVKK ve etik</h2>
 <ul>
-  <li>Saç ve kafanın arka kısmı FLAME şablonundan gelir; benzerlik yüz ve özellikle burun bölgesinde yoğunlaşır.</li>
-  <li>Alttan fotoğrafın hizalanması bazı gerçek çekimlerde başarısız olabiliyor; bu durumda fotoğraf atlanır, model yine üretilir.</li>
-  <li>Araçlar geometrik deformasyondur; doku, cilt kalınlığı ve iyileşme süreci simüle edilmez.</li>
-  <li>Ölçek, FLAME'in metrik ölçeğine dayanır; mutlak milimetre doğruluğu fotoğraf kalitesine bağlıdır.</li>
+  <li>Yüz fotoğrafları kişisel veridir: tüm işlem bu bilgisayarda yapılır; fotoğraf, video ve modeller hiçbir dış servise gönderilmez.</li>
+  <li>Depoda yüz verisi yoktur: <code>.gitignore</code> fotoğraf, video, <code>*.glb</code>, ağırlıklar ve FLAME dosyalarını dışarıda tutar.</li>
+  <li>Etkinlik sonunda <code>DELETE /jobs</code> tüm fotoğrafları, ara verileri ve çıktıları siler. Gönüllülerin modelleri portföyde gösterilmez (rapor 10.5).</li>
+  <li>Nose Studio bir simülasyon aracıdır; tıbbi tanı, cerrahi sonuç garantisi ya da iyileşme tahmini sunmaz. Arayüz bunu ekranda belirtir.</li>
 </ul>
 
-<h2><span class="n">09</span>Gizlilik ve etik</h2>
-<p>Yüz fotoğrafları kişisel veridir. Tüm işlem yerel makinede yapılır; fotoğraf, video ve modeller dış servise gönderilmez, depoya girmez (<code>.gitignore</code>). Etkinlik sonunda <code>DELETE /jobs</code> ile tüm iş verisi silinir. Nose Studio bir görselleştirme aracıdır; tıbbi tanı ya da cerrahi sonuç garantisi sunmaz.</p>
+<h2><span class="n">12</span>Sınırlamalar ve sonraki adımlar</h2>
+<ul>
+  <li><b>Alttan görünüm.</b> Alttan fotoğrafın hizalanması bazı gerçek çekimlerde güvenilir bulunmaz ve fotoğraf atlanır; çene altında fotoğraflarda görünmeyen alan ten rengiyle doldurulur. Sonraki adım: alttan fotoğrafı fit'e de katmak.</li>
+  <li><b>Saç ve kafa arkası.</b> FLAME şablonundan gelir, saç hacmi yaklaşıktır; benzerlik yüz ve özellikle burunda yoğunlaşır.</li>
+  <li><b>Fizik yok.</b> Araçlar geometrik deformasyondur; cilt kalınlığı, şişlik ve iyileşme simüle edilmez.</li>
+  <li><b>Mutlak ölçek.</b> FLAME'in metrik ölçeğine dayanır; mutlak milimetre doğruluğu fotoğraf kalitesine bağlıdır. Göreli değişiklik (kaydırıcı) her zaman tam değerdir.</li>
+  <li><b>Hız ve kalite.</b> Yüksek kalite yaklaşık 3 dakika sürer. Daha fazla süreyle fit'i GPU'da daha verimli yapıp yüksek kaliteyi 1 dakikanın altına indirmeyi hedefleriz.</li>
+</ul>
+
+<h2><span class="n">13</span>Jürinin sorabileceği sorular</h2>
+<div class="qa"><b>1. Hangi modeli hangi adımda kullandınız?</b>MediaPipe doğrulama ve açı (P1); PIPNet ve facer ön işleme (P2); Pixel3DMM + FLAME fit (P3); nvdiffrast ile burun rafinesi (P4) ve doku (P5).</div>
+<div class="qa"><b>2. Neden bu model? Başka ne denediniz?</b>Pixel3DMM, FLAME'e piksel başına yoğun normal / UV hedefi verdiği için az görüntüden iyi bir şekil verdi ve sabit topoloji araçları mümkün kıldı. VGGT ile çok görüntülü geometri rafinesini denedik; süre ve kazanç dengesi nedeniyle çıktıya katmadık (prototip depoda, sunucuya bağlı değil).</div>
+<div class="qa"><b>3. Hazır modelin üzerine ne eklediniz?</b>Çok görüntülü fit orkestrasyonu, burun rafinesi, çok bantlı doku, otomatik açı atama ve doğrulama, videodan kare seçimi, 12 ölçülü araç, karşılaştırma ekranı (perde, ölçüm, ısı haritası, pafta), iş başına kalite seçimi ve dışa aktarma.</div>
+<div class="qa"><b>4. Burnun kişinin kendi burnu olmasını nasıl sağladınız?</b>Çok görüntülü fit ve ardından yalnız burna, profil silüetine ve normallere karşı çözülen köşe ofsetleri (Bölüm 06).</div>
+<div class="qa"><b>5. Kaydırıcıdaki mm değerinin doğru uygulandığını nasıl kontrol ettiniz?</b>Kontrol köşesinin ağırlığı 1 ve ölçek metre → mm; tarayıcı formülü sunucudaki referans uygulamanın birebir portu. Ölçüm çizgileri ve fark haritası değişikliği bağımsız olarak mm ile gösterir.</div>
+<div class="qa"><b>6. Nerede yetersiz kaldınız?</b>Alttan görünüm ve çene altı, saç hacmi ve yüksek kalitenin yaklaşık 3 dakikalık süresi (Bölüm 12).</div>
+<div class="qa"><b>7. En çok süre nerede? Donanım?</b>FLAME fit (P3). RTX 4050 Laptop, 6 GB VRAM, tepe kullanım yaklaşık 3,9 GB.</div>
+<div class="qa"><b>8. Lisanslar ve yüz fotoğraflarının korunması?</b>Bölüm 09 ve Bölüm 11: ticari olmayanlar işaretli; veri yerel, depoda yok, etkinlik sonunda silinir.</div>
 
 <footer>
-  Kaynaklar: Giebenhain vd., Pixel3DMM (2025, arXiv:2505.00615) · Li vd., FLAME (SIGGRAPH Asia 2017) · Zielonka vd., MICA (ECCV 2022) · Jin vd., PIPNet (IJCV 2021) · Laine vd., nvdiffrast (SIGGRAPH Asia 2020) · Ravi vd., PyTorch3D (2020).
+  Kaynaklar: Giebenhain vd., Pixel3DMM (2025, arXiv:2505.00615) · Li vd., FLAME (SIGGRAPH Asia 2017) · Zielonka vd., MICA (ECCV 2022) · Jin vd., PIPNet (IJCV 2021) · Laine vd., nvdiffrast (SIGGRAPH Asia 2020) · Ravi vd., PyTorch3D (2020) · Google, MediaPipe Face Landmarker.
 </footer>
 </body>
 </html>
