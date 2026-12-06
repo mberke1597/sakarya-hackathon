@@ -48,7 +48,7 @@ VIDEO_MIN_SIDE_YAW = 50.0     # a frame must be turned at least this far to take
 VIDEO_MIN_GAP = 10.0          # top-up frames must be at least this far (deg) from every image already in the fit
 NOMINAL_YAW = {"left_profile": -90.0, "left_45": -45.0, "front": 0.0, "right_45": 45.0, "right_profile": 90.0}
 MAX_FIT_VIEWS = int(os.environ.get("MAX_FIT_VIEWS", "5"))
-JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "540"))
+JOB_TIMEOUT_S = float(os.environ.get("JOB_TIMEOUT_S", "0"))   # 0 = no automatic stop; the user cancels
 MAX_IMAGE_MB = float(os.environ.get("MAX_IMAGE_MB", "25"))
 MAX_VIDEO_MB = float(os.environ.get("MAX_VIDEO_MB", "100"))
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -382,17 +382,19 @@ def _process(job_id):
 
 def _run_job(job_id):
     """Run one job with the timeout watchdog; never raises."""
-    timer = threading.Timer(JOB_TIMEOUT_S, _on_timeout, (job_id,))
-    timer.daemon = True
+    timer = threading.Timer(JOB_TIMEOUT_S, _on_timeout, (job_id,)) if JOB_TIMEOUT_S > 0 else None
+    if timer:
+        timer.daemon = True
     CURRENT.update(job=job_id, since=time.time())
-    timer.start()
+    if timer:
+        timer.start()
     try:
         _process(job_id)
     except JobAborted:
         job = JOBS.get(job_id)
         if job is not None:
             shutil.rmtree(f"{job['_dir']}/out", ignore_errors=True)
-        print(f"[server] job {job_id} aborted after timeout ({time.time() - CURRENT['since']:.1f}s)", flush=True)
+        print(f"[server] job {job_id} aborted (timeout or cancelled) ({time.time() - CURRENT['since']:.1f}s)", flush=True)
     except Exception as e:
         traceback.print_exc()
         msg = "GPU belleği yetmedi, lütfen tekrar deneyin." if "out of memory" in str(e).lower() \
@@ -402,7 +404,8 @@ def _run_job(job_id):
             if job is not None and not job.get("_timed_out"):
                 job.update(status="failed", stage=None, error=msg)
     finally:
-        timer.cancel()
+        if timer:
+            timer.cancel()
         try:                                       # intermediate crops/normals are personal data too
             if "clear" in ENGINE:
                 ENGINE["clear"](f"job_{job_id}")
@@ -553,8 +556,23 @@ def get_job(job_id: str):
         if job is None:
             raise HTTPException(404, "İş bulunamadı.")
         pub = _public(job)
-    pub.pop("created", None)
+    created = pub.pop("created", None)
+    if isinstance(created, (int, float)):
+        pub["elapsed_seconds"] = round(time.time() - created, 1)
     return pub
+
+
+@app.post("/jobs/{job_id}/cancel")
+def cancel_job(job_id: str):
+    """The user stops a queued or running job. The running stage finishes, then the job is discarded."""
+    with LOCK:
+        job = JOBS.get(job_id)
+        if job is None:
+            raise HTTPException(404, "İş bulunamadı.")
+        if job["status"] in ("queued", "processing"):
+            job.update(status="failed", stage=None, _timed_out=True, error="İş kullanıcı tarafından iptal edildi.")
+    print(f"[server] job {job_id} cancelled by user", flush=True)
+    return {"job_id": job_id, "status": "failed", "cancelled": True}
 
 
 @app.get("/jobs/{job_id}/{fname}")

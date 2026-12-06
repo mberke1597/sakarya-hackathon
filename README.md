@@ -195,7 +195,8 @@ Tam sözleşme: [docs/spec.md](docs/spec.md). Çalıştırma ve komut satırı i
 
 ## Takım ve kaynaklar
 
-Takım: Team Spider
+
+Takım: **Team Spider**
 
 Yarışma: Marmara Bölgesi Yapay Zekâ Hackathonu, Pro Sicht ile "Fotoğraftan 3D Burun Simülasyonu" (5–6 Aralık 2026).
 

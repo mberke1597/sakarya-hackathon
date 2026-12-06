@@ -19,6 +19,7 @@ export interface JobResponse {
   stage?: string;
   warnings?: string[];
   error?: string;
+  elapsed_seconds?: number;
 }
 
 /** Multipart alan adları (backend ile birebir eşleşmeli). */

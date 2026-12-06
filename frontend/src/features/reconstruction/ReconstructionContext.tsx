@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import type { SlotKey } from "@/types/api";
-import { submitReconstruction, type Quality } from "@/services/reconstructionApi";
+import { submitReconstruction, cancelJob, type Quality } from "@/services/reconstructionApi";
+import type { JobResponse } from "@/types/api";
 import { resolveUrl } from "@/services/api";
 import { modeSlots, type InputMode } from "@/features/upload/uploadValidation";
 import { pollJob, type PollHandle } from "./jobPolling";
@@ -36,7 +37,9 @@ interface Ctx extends State {
   setMode: (m: InputMode) => void;
   quality: Quality;
   setQuality: (q: Quality) => void;
-  submit: () => Promise<void>;
+  submit: () => Promise<string | undefined>;
+  openJob: (id: string) => void;
+  cancel: () => Promise<void>;
   markReady: () => void;
   reset: () => void;
 }
@@ -76,24 +79,63 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     return () => { off = true; };
   }, [metaUrl]);
 
-  // Geliştirme/sunum: /reconstruction?job=<id> ile sunucudaki tamamlanmış bir işi yeniden aç (sayfa yenilense de).
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("job");
-    if (!id) return;
-    let off = false;
-    fetch(resolveUrl(`/jobs/${id}`)).then((r) => r.json()).then((job) => {
-      if (off || job.status !== "completed" || !job.files) return;
-      setState({
-        ...initial, status: "loading-model", jobId: id, jobStatus: job.status, warnings: job.warnings ?? [],
-        modelUrl: resolveUrl(job.files.model), regionsUrl: resolveUrl(job.files.regions),
-        metaUrl: job.files.meta ? resolveUrl(job.files.meta) : undefined,
-      });
-    }).catch(() => {});
-    return () => { off = true; };
+  // İşin durumunu ekrana uygula; bitmemişse sunucuyu izlemeye devam et. İş yalnız kullanıcı iptal edince durur.
+  const apply = useCallback((job: JobResponse) => {
+    if (job.status === "completed" && job.files) {
+      busy.current = false;
+      setState((s) => s.modelUrl && s.jobId === job.job_id ? s : ({
+        ...s, status: "loading-model", jobId: job.job_id, jobStatus: job.status, warnings: job.warnings ?? [],
+        modelUrl: resolveUrl(job.files!.model), regionsUrl: resolveUrl(job.files!.regions),
+        metaUrl: job.files!.meta ? resolveUrl(job.files!.meta) : undefined,
+      }));
+    } else if (job.status === "failed") {
+      busy.current = false;
+      setState((s) => ({ ...s, status: "error", jobId: job.job_id, jobStatus: job.status, error: job.error ?? "İşlem başarısız oldu.", warnings: job.warnings ?? [] }));
+    } else {
+      setState((s) => ({ ...s, status: "processing", jobId: job.job_id, jobStatus: job.status, stage: job.stage, warnings: job.warnings ?? s.warnings }));
+    }
   }, []);
 
+  const watch = useCallback((id: string) => {
+    poll.current?.stop();
+    poll.current = pollJob(id, apply, (e) => { busy.current = false; setState((s) => ({ ...s, status: "error", jobId: id, error: e.message })); });
+  }, [apply]);
+
+  /** /jobs/<id>: sunucudaki bir işi (devam eden ya da biten) aç. Sayfa yenilense ya da kapanıp açılsa da çalışır. */
+  const openJob = useCallback((id: string) => {
+    if (state.jobId === id && state.status !== "idle") return;
+    poll.current?.stop();
+    setState({ ...initial, status: "processing", jobId: id });
+    fetch(resolveUrl(`/jobs/${id}`)).then(async (r) => {
+      if (!r.ok) throw new Error(r.status === 404 ? "İş bulunamadı (sunucu yeniden başlatılmış olabilir)." : `Sunucu hatası (${r.status})`);
+      return r.json() as Promise<JobResponse>;
+    }).then((job) => {
+      const startedAt = job.elapsed_seconds != null ? Date.now() - job.elapsed_seconds * 1000 : undefined;
+      setState((s) => ({ ...s, startedAt }));
+      apply(job);
+      if (job.status !== "completed" && job.status !== "failed") watch(id);
+    }).catch((e: Error) => setState((s) => ({ ...s, status: "error", error: e.message })));
+  }, [apply, watch, state.jobId, state.status]);
+
+  // Eski bağlantılar: /reconstruction?job=<id>
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("job");
+    if (id) openJob(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Kullanıcı işi durdurur. */
+  const cancel = useCallback(async () => {
+    const id = state.jobId;
+    if (!id) return;
+    try { await cancelJob(id); } catch { /* sunucu yoksa yine de ekranı güncelle */ }
+    poll.current?.stop();
+    busy.current = false;
+    setState((s) => ({ ...s, status: "error", jobStatus: "failed", error: "İş iptal edildi." }));
+  }, [state.jobId]);
+
   const submit = useCallback(async () => {
-    if (busy.current) return; // tekrarlı gönderimi engelle
+    if (busy.current) return undefined; // tekrarlı gönderimi engelle
     busy.current = true;
     poll.current?.stop();
     setState({ ...initial, status: "uploading", startedAt: Date.now(), inputMode: mode, jobQuality: quality });
@@ -103,30 +145,14 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
       allowed.forEach((k) => { if (files[k]) send[k] = files[k]; });
       const r = await submitReconstruction(send, quality);
       setState((s) => ({ ...s, status: "processing", jobId: r.job_id, jobStatus: r.status }));
-      poll.current = pollJob(
-        r.job_id,
-        (job) => {
-          if (job.status === "completed" && job.files) {
-            busy.current = false;
-            setState((s) => ({
-              ...s, status: "loading-model", jobStatus: job.status, warnings: job.warnings ?? [],
-              modelUrl: resolveUrl(job.files!.model), regionsUrl: resolveUrl(job.files!.regions),
-              metaUrl: job.files!.meta ? resolveUrl(job.files!.meta) : undefined,
-            }));
-          } else if (job.status === "failed") {
-            busy.current = false;
-            setState((s) => ({ ...s, status: "error", jobStatus: job.status, error: job.error ?? "İşlem başarısız oldu.", warnings: job.warnings ?? [] }));
-          } else {
-            setState((s) => ({ ...s, jobStatus: job.status, stage: job.stage, warnings: job.warnings ?? s.warnings }));
-          }
-        },
-        (e) => { busy.current = false; setState((s) => ({ ...s, status: "error", error: e.message })); },
-      );
+      watch(r.job_id);
+      return r.job_id;
     } catch (e) {
       busy.current = false;
       setState((s) => ({ ...s, status: "error", error: (e as Error).message }));
+      return undefined;
     }
-  }, [files, mode, quality]);
+  }, [files, mode, quality, watch]);
 
   const markReady = useCallback(() => {
     setState((s) => (s.readyAt ? s : { ...s, status: "ready", readyAt: Date.now() }));
@@ -139,5 +165,5 @@ export function ReconstructionProvider({ children }: { children: ReactNode }) {
     setState(initial);
   }, []);
 
-  return <C.Provider value={{ ...state, files, setFiles, mode, setMode, quality, setQuality, submit, markReady, reset }}>{children}</C.Provider>;
+  return <C.Provider value={{ ...state, files, setFiles, mode, setMode, quality, setQuality, submit, openJob, cancel, markReady, reset }}>{children}</C.Provider>;
 }

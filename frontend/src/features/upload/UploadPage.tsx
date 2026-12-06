@@ -39,7 +39,8 @@ export function UploadPage() {
   const start = useCallback(async () => {
     if (!canSubmit) return;
     nav("/reconstruction");
-    await submit();
+    const id = await submit();
+    if (id) nav(`/jobs/${id}`, { replace: true });
   }, [canSubmit, nav, submit]);
 
   const set = (k: SlotKey) => (f?: File) =>

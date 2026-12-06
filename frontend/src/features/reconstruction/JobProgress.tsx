@@ -24,7 +24,8 @@ const STAGE_IDS = Object.keys(STAGE_LABELS);
 const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export function JobProgress() {
-  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode, jobQuality } = useReconstruction();
+  const { status, jobStatus, jobId, stage, startedAt, warnings, inputMode, jobQuality, cancel } = useReconstruction();
+  const [confirm, setConfirm] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, []);
   const elapsed = startedAt ? Math.max(0, Math.floor((now - startedAt) / 1000)) : 0;
@@ -54,7 +55,10 @@ export function JobProgress() {
         </div>
         <p className="mt-5 text-sm text-dim">{jobQuality === "fast" ? "Hızlı mod: tahmini süre yaklaşık 1 dakika" : "Yüksek kalite: tahmini süre yaklaşık 3 dakika"}</p>
         {inputMode && <p data-testid="input-mode" className="pill mt-4">Girdi: {MODE_LABELS[inputMode]}</p>}
-        <p className="mt-4 text-help text-faint">Bu sayfayı kapatsanız bile iş sunucuda devam eder.</p>
+        <p className="mt-4 text-help text-faint">Bu sayfayı kapatsanız bile iş sunucuda devam eder.{jobId && <> Geri dönmek için: <span className="num">/jobs/{jobId}</span></>}</p>
+        {jobId && !loadingModel && (confirm
+          ? <div className="mt-4 flex gap-2"><button data-testid="cancel-confirm" className="btn btn-sm !border-[#5a2a31] text-danger-fg" onClick={() => { setConfirm(false); void cancel(); }}>Evet, iptal et</button><button className="btn btn-sm" onClick={() => setConfirm(false)}>Vazgeç</button></div>
+          : <button data-testid="cancel-job" className="btn btn-sm mt-4" onClick={() => setConfirm(true)}>İşi iptal et</button>)}
       </div>
 
       <div className="card p-6 sm:p-8">
