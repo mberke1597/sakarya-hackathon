@@ -99,12 +99,12 @@ export function ModelViewer({ url }: { url: string }) {
           )}
           {loaded && (
             <button
-              className={`absolute right-3 top-3 z-10 inline-flex h-11 items-center gap-2 rounded-[10px] border px-4 text-[13px] font-semibold ${comparing ? "border-warn-line bg-warn-bg text-warn-fg" : "border-accent bg-well text-accent"}`}
+              className={`absolute right-3 top-3 z-10 inline-flex h-9 items-center gap-2 rounded-[10px] border px-3 sm:h-11 sm:px-4 text-[13px] font-semibold ${comparing ? "border-warn-line bg-warn-bg text-warn-fg" : "border-accent bg-well text-accent"}`}
               aria-pressed={comparing}
               onPointerDown={holdBefore(true)} onPointerUp={holdBefore(false)} onPointerLeave={holdBefore(false)} onBlur={holdBefore(false)}
               onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setComparing(true); } }}
               onKeyUp={(e) => { if (e.key === " " || e.key === "Enter") setComparing(false); }}
-              title="Basılı tutarak orijinal modeli görün"><EyeIcon />Öncesini görmek için basılı tut</button>
+              title="Basılı tutarak orijinal modeli görün"><EyeIcon /><span className="sm:hidden">Öncesi</span><span className="hidden sm:inline">Öncesini görmek için basılı tut</span></button>
           )}
           {comparing && <span className="glass absolute left-1/2 top-16 -translate-x-1/2 px-3 py-1.5 text-sm font-medium text-warn-fg">Orijinal model gösteriliyor</span>}
           <p className="glass pointer-events-none absolute left-3 top-3 hidden max-w-[300px] px-2.5 py-1.5 text-xs text-dim lg:block">Döndür: sol tık. Yakınlaştır: tekerlek. Kaydır: sağ tık. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır.</p>

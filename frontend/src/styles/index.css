@@ -145,6 +145,7 @@ body {
 
 .seg { display: flex; padding: 4px; gap: 2px; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 12px; }
 .seg button { padding: 8px 14px; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--color-muted); white-space: nowrap; transition: background-color 160ms var(--ease-out); }
+@media (max-width: 640px) { .seg button { padding: 8px 10px; font-size: 12.5px; } }
 .seg button:hover { color: var(--color-fg); }
 .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--color-accent); color: var(--color-accent-ink); font-weight: 600; }
 
