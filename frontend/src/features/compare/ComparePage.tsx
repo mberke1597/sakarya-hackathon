@@ -89,29 +89,24 @@ export function ComparePage() {
     } catch (e) { w.close(); setSheetErr((e as Error).message); } finally { setBusy(null); }
   };
   const back = () => nav("/reconstruction" + (r.jobId ? `?job=${r.jobId}` : ""));
-  const seg = (on: boolean) => `btn btn-sm ${on ? "!border-accent/60 !bg-accent/12 !text-accent-strong" : "btn-quiet"}`;
+  const toggles: { key: string; title: string; help: string; on: boolean; set: () => void }[] = [
+    ...(hasAnchors ? [{ key: "measure", title: "Ölçümler", help: "Çizgi ve değer etiketleri", on: measure, set: () => setMeasure((v) => !v) }] : []),
+    { key: "heat", title: "Fark haritası", help: "Değişim miktarı, mm", on: heat, set: () => setHeat((v) => !v) },
+  ];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-2" role="toolbar" aria-label="Karşılaştırma araçları">
-        <div className="glass flex items-center gap-0.5 p-1" role="group" aria-label="Görünüm düzeni">
-          <button className={seg(layout === "side")} aria-pressed={layout === "side"} onClick={() => setLayout("side")}>Yan yana</button>
-          <button className={seg(layout === "curtain")} aria-pressed={layout === "curtain"} onClick={() => setLayout("curtain")}>Perde</button>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="toolbar" aria-label="Karşılaştırma araçları">
+        <div className="seg" role="group" aria-label="Görünüm düzeni">
+          <button aria-pressed={layout === "side"} onClick={() => setLayout("side")}>Yan yana</button>
+          <button aria-pressed={layout === "curtain"} onClick={() => setLayout("curtain")}>Perde</button>
         </div>
-        <div className="glass flex items-center gap-0.5 p-1" role="group" aria-label="Katmanlar">
-          {hasAnchors && <button className={seg(measure)} aria-pressed={measure} onClick={() => setMeasure((v) => !v)}>Ölçümler</button>}
-          <button className={seg(heat)} aria-pressed={heat} onClick={() => setHeat((v) => !v)}>Fark haritası</button>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <button className="btn btn-sm" onClick={doPng} disabled={!loaded || !!busy} data-testid="sheet-png"><DownloadIcon />{busy === "png" ? "Hazırlanıyor…" : "Pafta PNG"}</button>
-          <button className="btn btn-sm" onClick={doPdf} disabled={!loaded || !!busy} data-testid="sheet-pdf"><DownloadIcon />PDF</button>
-          <button className="btn btn-sm" onClick={doGlb} disabled={!loaded}><DownloadIcon />GLB</button>
-          <button className="btn btn-sm" onClick={doJson} disabled={!loaded}><DownloadIcon />JSON</button>
-          <button className="btn btn-primary btn-sm" onClick={back} data-testid="back-to-editor">← Düzenlemeye dön</button>
-        </div>
+        <CameraPresets variant="seg" active={request?.preset} onPick={go} />
+        <span className="pill hidden md:inline-flex"><span className="dot text-accent" />Kameralar eşzamanlı</span>
+        <button className="btn ml-auto" onClick={back} data-testid="back-to-editor">← Düzenlemeye dön</button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_25rem]">
         <div className="relative min-w-0">
           <Boundary>
             <CompareViewer
@@ -129,34 +124,54 @@ export function ComparePage() {
           )}
           <p className="mt-2 text-xs text-dim">Döndür: sol tık. Yakınlaştır: tekerlek. Dokunmatik: tek parmak döndür, iki parmak yakınlaştır. İki görünüm birlikte hareket eder.</p>
         </div>
-        <aside className="card space-y-5 p-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
-          <CameraPresets active={request?.preset} onPick={go} />
-          <hr className="border-line" />
-          <p className="text-sm text-dim" data-testid="changed-summary">
-            {changed.length > 0 ? `${changed.length} araçta değişiklik var: ${changed.map((t) => t.label).join(", ")}.` : "Henüz değişiklik yapılmadı; iki görünüm aynı."}
-          </p>
-          {secs != null && <p className="num text-xs text-dim">{r.startedAt && r.readyAt ? "Hazır olma süresi" : "İşlem süresi"}: <span className="font-semibold text-fg">{secs.toFixed(1)} sn</span></p>}
-          {sheetErr && <p role="alert" className="rounded-md border border-danger/40 p-2 text-xs text-danger">{sheetErr}</p>}
-          {heat && <HeatLegend range={heatInfo.range} observed={heatInfo.observed} />}
-          {!hasAnchors && loaded && <p className="text-xs text-dim">Bu modelde ölçüm noktaları yok; ölçüm çizgileri kullanılamıyor.</p>}
+        <aside className="space-y-4 lg:max-h-[calc(100vh-11rem)] lg:overflow-y-auto">
+          <div className="card space-y-4 p-5" role="group" aria-label="Katmanlar">
+            {toggles.map((t) => (
+              <div key={t.key} className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-sm font-medium">{t.title}</div>
+                  <div className="text-xs text-faint">{t.help}</div>
+                </div>
+                <button type="button" role="switch" aria-checked={t.on} aria-label={t.title} className="switch" onClick={t.set} />
+              </div>
+            ))}
+            <p className="border-t border-line-soft pt-3 text-[13px] text-dim" data-testid="changed-summary">
+              {changed.length > 0 ? `${changed.length} araçta değişiklik var: ${changed.map((t) => t.label).join(", ")}.` : "Henüz değişiklik yapılmadı; iki görünüm aynı."}
+            </p>
+            {secs != null && <p className="num text-xs text-dim">{r.startedAt && r.readyAt ? "Hazır olma süresi" : "İşlem süresi"}: <span className="font-semibold text-fg">{secs.toFixed(1)} sn</span></p>}
+            {heat && <HeatLegend range={heatInfo.range} observed={heatInfo.observed} />}
+            {!hasAnchors && loaded && <p className="text-xs text-dim">Bu modelde ölçüm noktaları yok; ölçüm çizgileri kullanılamıyor.</p>}
+          </div>
           {hasAnchors && rows.length > 0 && (
-            <div data-testid="measure-table">
-              <h3 className="mb-1.5 text-[13px] font-semibold">Ölçümler</h3>
-              <table className="num w-full text-xs">
-                <thead><tr className="text-left text-faint"><th className="pb-1 font-medium"> </th><th className="pb-1 text-right font-medium text-warn">Önce</th><th className="pb-1 text-right font-medium text-accent-strong">Sonra</th><th className="pb-1 text-right font-medium">Δ</th></tr></thead>
+            <div className="card px-3 py-2" data-testid="measure-table">
+              <table className="num w-full text-[13px]">
+                <thead><tr className="text-left text-xs text-faint"><th className="py-2 font-medium">Ölçüm</th><th className="py-2 text-right font-medium">Öncesi</th><th className="py-2 text-right font-medium">Sonrası</th><th className="py-2 text-right font-medium">Δ</th></tr></thead>
                 <tbody>
-                  {rows.map((m) => (
-                    <tr key={m.id} className="border-t border-line">
-                      <td className="py-1 pr-1 text-dim">{m.label}</td>
-                      <td className="whitespace-nowrap py-1 pl-1 text-right">{m.before != null ? fmtMeasure(m.before, m.unit) : "–"}</td>
-                      <td className="whitespace-nowrap py-1 pl-1 text-right">{m.after != null ? fmtMeasure(m.after, m.unit) : "–"}</td>
-                      <td className="whitespace-nowrap py-1 pl-1 text-right">{m.before != null && m.after != null ? fmtDelta(m.after - m.before, m.unit) : ""}</td>
-                    </tr>
-                  ))}
+                  {rows.map((m) => {
+                    const dl = m.before != null && m.after != null ? m.after - m.before : null;
+                    return (
+                      <tr key={m.id} className="border-b border-line-soft last:border-0">
+                        <td className="py-[11px] pr-1 text-muted">{m.label}</td>
+                        <td className="whitespace-nowrap py-[11px] pl-1 text-right">{m.before != null ? fmtMeasure(m.before, m.unit) : "–"}</td>
+                        <td className="whitespace-nowrap py-[11px] pl-1 text-right">{m.after != null ? fmtMeasure(m.after, m.unit) : "–"}</td>
+                        <td className={`whitespace-nowrap py-[11px] pl-1 text-right font-semibold ${dl != null && Math.abs(dl) > 1e-9 ? "text-accent" : "text-dim"}`}>{dl != null ? fmtDelta(dl, m.unit) : ""}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
+          <div className="card space-y-3 p-5">
+            <h3 className="text-sm font-semibold">Dışa aktar</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <button className="btn btn-primary" onClick={doPng} disabled={!loaded || !!busy} data-testid="sheet-png"><DownloadIcon />{busy === "png" ? "Hazırlanıyor…" : "Pafta PNG"}</button>
+              <button className="btn" onClick={doPdf} disabled={!loaded || !!busy} data-testid="sheet-pdf"><DownloadIcon />PDF</button>
+              <button className="btn" onClick={doGlb} disabled={!loaded}><DownloadIcon />GLB</button>
+              <button className="btn" onClick={doJson} disabled={!loaded}><DownloadIcon />JSON</button>
+            </div>
+            {sheetErr && <p role="alert" className="rounded-[10px] border border-danger-line bg-danger-bg p-2 text-xs text-danger-fg">{sheetErr}</p>}
+          </div>
         </aside>
       </div>
     </div>
